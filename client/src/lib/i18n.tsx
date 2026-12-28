@@ -180,6 +180,14 @@ export interface TranslationBundle {
   createdBy: string;
   aboutDesc: string;
   aboutTrigger: string;
+  feedbackTitle: string;
+  feedbackBug: string;
+  feedbackSuggestion: string;
+  feedbackPlaceholder: string;
+  feedbackSend: string;
+  feedbackSending: string;
+  feedbackSent: string;
+  feedbackError: string;
   gotIt: string;
   rulesSteps: Array<{ title: string; desc: string }>;
   rulesTipTitle: string;
@@ -349,6 +357,14 @@ const ES: TranslationBundle = {
   createdBy: 'Creado por',
   aboutDesc: 'Juego de bingo musical multijugador para móviles con salas en tiempo real, cartones equilibrados 5×5 y packs temáticos.',
   aboutTrigger: 'pacotato · Acerca de',
+  feedbackTitle: 'Bugs y sugerencias',
+  feedbackBug: 'Bug',
+  feedbackSuggestion: 'Sugerencia',
+  feedbackPlaceholder: 'Cuéntanos qué mejorarías o si encontraste algún fallo...',
+  feedbackSend: 'Enviar',
+  feedbackSending: 'Enviando...',
+  feedbackSent: '¡Gracias! Mensaje enviado correctamente.',
+  feedbackError: 'No se pudo enviar. Inténtalo de nuevo.',
   gotIt: '¡Entendido!',
   rulesSteps: [
     {
@@ -553,6 +569,14 @@ const EN: TranslationBundle = {
   createdBy: 'Created by',
   aboutDesc: 'Multiplayer mobile music bingo with real-time rooms, balanced 5×5 cards, and themed packs.',
   aboutTrigger: 'pacotato · About',
+  feedbackTitle: 'Bugs & suggestions',
+  feedbackBug: 'Bug',
+  feedbackSuggestion: 'Suggestion',
+  feedbackPlaceholder: 'Tell us what to improve or report an issue...',
+  feedbackSend: 'Send',
+  feedbackSending: 'Sending...',
+  feedbackSent: 'Thanks! Your message has been sent.',
+  feedbackError: 'Could not send. Please try again.',
   gotIt: 'Got it!',
   rulesSteps: [
     {
@@ -731,6 +755,14 @@ const FR: TranslationBundle = {
   linkCopied: 'Lien copié',
   createdBy: 'Créé par',
   aboutTrigger: 'pacotato · À propos',
+  feedbackTitle: 'Bugs et suggestions',
+  feedbackBug: 'Bug',
+  feedbackSuggestion: 'Suggestion',
+  feedbackPlaceholder: 'Signalez un bug ou proposez une amélioration...',
+  feedbackSend: 'Envoyer',
+  feedbackSending: 'Envoi...',
+  feedbackSent: 'Merci ! Votre message a bien été envoyé.',
+  feedbackError: 'Impossible d’envoyer. Réessayez.',
   gotIt: 'Compris !',
   enable: 'Activer',
   disable: 'Désactiver',
@@ -873,6 +905,14 @@ const DE: TranslationBundle = {
   linkCopied: 'Link kopiert',
   createdBy: 'Erstellt von',
   aboutTrigger: 'pacotato · Info',
+  feedbackTitle: 'Bugs & Vorschläge',
+  feedbackBug: 'Bug',
+  feedbackSuggestion: 'Vorschlag',
+  feedbackPlaceholder: 'Melde einen Fehler oder schlage etwas vor...',
+  feedbackSend: 'Senden',
+  feedbackSending: 'Sende...',
+  feedbackSent: 'Danke! Deine Nachricht wurde gesendet.',
+  feedbackError: 'Konnte nicht gesendet werden.',
   gotIt: 'Verstanden!',
   enable: 'Aktivieren',
   disable: 'Deaktivieren',
@@ -1015,6 +1055,14 @@ const IT: TranslationBundle = {
   linkCopied: 'Link copiato',
   createdBy: 'Creato da',
   aboutTrigger: 'pacotato · Info',
+  feedbackTitle: 'Bug e suggerimenti',
+  feedbackBug: 'Bug',
+  feedbackSuggestion: 'Suggerimento',
+  feedbackPlaceholder: 'Segnala un problema o proponi un’idea...',
+  feedbackSend: 'Invia',
+  feedbackSending: 'Invio...',
+  feedbackSent: 'Grazie! Messaggio inviato.',
+  feedbackError: 'Impossibile inviare. Riprova.',
   gotIt: 'Capito!',
   enable: 'Attiva',
   disable: 'Disattiva',
@@ -1156,6 +1204,14 @@ const PT: TranslationBundle = {
   linkCopied: 'Link copiado',
   createdBy: 'Criado por',
   aboutTrigger: 'pacotato · Sobre',
+  feedbackTitle: 'Bugs e sugestões',
+  feedbackBug: 'Bug',
+  feedbackSuggestion: 'Sugestão',
+  feedbackPlaceholder: 'Conte-nos o que melhorar ou relate um erro...',
+  feedbackSend: 'Enviar',
+  feedbackSending: 'Enviando...',
+  feedbackSent: 'Obrigado! Mensagem enviada.',
+  feedbackError: 'Não foi possível enviar. Tente novamente.',
   gotIt: 'Entendi!',
   enable: 'Ativar',
   disable: 'Desativar',

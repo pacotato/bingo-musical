@@ -35,6 +35,32 @@ const io = new Server(httpServer, {
 
 const roomManager = new RoomManager(io);
 
+// --- Feedback Anti-Spam & Sanitization ---
+const FEEDBACK_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const FEEDBACK_MAX_PER_IP = 3;
+const feedbackBuckets = new Map<string, number[]>();
+
+function getRequestIp(req: express.Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  if (Array.isArray(fwd) && fwd[0]) {
+    return fwd[0].split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function sanitizeFeedbackMessage(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    // Preserve normal newlines, strip other control chars & bidi overrides
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 1000);
+}
+
 // --- REST Endpoints ---
 
 app.get('/api/health', (_req, res) => {
@@ -52,6 +78,122 @@ app.get('/api/packs', (_req, res) => {
 app.get('/api/rooms/:code', (req, res) => {
   const summary = roomManager.getRoomSummary(req.params.code);
   res.json(summary);
+});
+
+app.post('/api/feedback', async (req, res) => {
+  const body = (req.body ?? {}) as {
+    type?: unknown;
+    message?: unknown;
+    lang?: unknown;
+    website?: unknown; // invisible honeypot
+  };
+
+  // Honeypot check: silently pretend success if a bot filled the hidden field
+  if (typeof body.website === 'string' && body.website.trim().length > 0) {
+    res.json({ ok: true });
+    return;
+  }
+
+  const type = body.type === 'bug' ? 'bug' : 'suggestion';
+  const message = sanitizeFeedbackMessage(body.message);
+  const lang = typeof body.lang === 'string' ? body.lang.slice(0, 8) : 'es';
+
+  if (message.length < 5) {
+    res.status(400).json({ ok: false, error: 'Escribe al menos 5 caracteres.' });
+    return;
+  }
+
+  // Per-IP sliding-window rate limit
+  const ip = getRequestIp(req);
+  const now = Date.now();
+  const recent = (feedbackBuckets.get(ip) ?? []).filter(
+    (ts) => now - ts < FEEDBACK_WINDOW_MS
+  );
+  if (recent.length >= FEEDBACK_MAX_PER_IP) {
+    res.status(429).json({
+      ok: false,
+      error: 'Has enviado varios mensajes seguidos. Inténtalo de nuevo más tarde.',
+    });
+    return;
+  }
+
+  const formspreeUrl = process.env.FORMSPREE_ENDPOINT?.trim();
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const resendTo = process.env.FEEDBACK_TO_EMAIL?.trim();
+
+  const subject =
+    type === 'bug'
+      ? '[Bingo Musical] Bug reportado'
+      : '[Bingo Musical] Nueva sugerencia';
+  const timestamp = new Date(now).toISOString();
+
+  try {
+    if (formspreeUrl) {
+      const resp = await fetch(formspreeUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          _subject: subject,
+          tipo: type === 'bug' ? 'Bug' : 'Sugerencia',
+          mensaje: message,
+          idioma: lang,
+          fecha: timestamp,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!resp.ok) {
+        console.error('[feedback formspree error]', resp.status);
+        res.status(502).json({
+          ok: false,
+          error: 'No se pudo enviar ahora mismo. Inténtalo de nuevo.',
+        });
+        return;
+      }
+    } else if (resendKey && resendTo) {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: 'Bingo Musical <onboarding@resend.dev>',
+          to: [resendTo],
+          subject,
+          text: `Tipo: ${type === 'bug' ? 'Bug' : 'Sugerencia'}\nIdioma: ${lang}\nFecha: ${timestamp}\n\n${message}`,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!resp.ok) {
+        console.error('[feedback resend error]', resp.status);
+        res.status(502).json({
+          ok: false,
+          error: 'No se pudo enviar ahora mismo. Inténtalo de nuevo.',
+        });
+        return;
+      }
+    } else {
+      console.warn('[feedback] No FORMSPREE_ENDPOINT or RESEND_API_KEY configured');
+      res.status(503).json({
+        ok: false,
+        error: 'El envío por correo aún no está configurado en el servidor.',
+      });
+      return;
+    }
+
+    recent.push(now);
+    feedbackBuckets.set(ip, recent);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[feedback error]', err);
+    res.status(502).json({
+      ok: false,
+      error: 'Error de conexión al enviar el mensaje.',
+    });
+  }
 });
 
 /**
