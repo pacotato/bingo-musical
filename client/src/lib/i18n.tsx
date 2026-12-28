@@ -139,6 +139,7 @@ export interface TranslationBundle {
   tileMarked: string;
   markTimeUp: string;
   yourAnswerWas: (val: string) => string;
+  correctAnswerWas: (val: string) => string;
   noAnswerInTime: string;
   replayAudio: string;
   tabMyCard: (best: number) => string;
@@ -310,6 +311,7 @@ const ES: TranslationBundle = {
   tileMarked: 'Casilla tachada',
   markTimeUp: 'Tiempo de marcar finalizado',
   yourAnswerWas: (val) => `Tu respuesta: ${val}`,
+  correctAnswerWas: (val) => `Respuesta correcta: ${val}`,
   noAnswerInTime: 'No enviaste respuesta a tiempo',
   replayAudio: 'Volver a escuchar',
   tabMyCard: (best) => `Mi cartón (${best}/5)`,
@@ -513,6 +515,7 @@ const EN: TranslationBundle = {
   tileMarked: 'Tile marked',
   markTimeUp: 'Marking time ended',
   yourAnswerWas: (val) => `Your answer: ${val}`,
+  correctAnswerWas: (val) => `Correct answer: ${val}`,
   noAnswerInTime: 'No answer submitted in time',
   replayAudio: 'Replay clip',
   tabMyCard: (best) => `My card (${best}/5)`,
@@ -698,6 +701,7 @@ const FR: TranslationBundle = {
   tileMarked: 'Case cochée',
   markTimeUp: 'Temps écoulé',
   yourAnswerWas: (val) => `Votre réponse : ${val}`,
+  correctAnswerWas: (val) => `Bonne réponse : ${val}`,
   noAnswerInTime: 'Aucune réponse envoyée à temps',
   tabMyCard: (best) => `Ma grille (${best}/5)`,
   tabAnswers: (n) => `Réponses (${n})`,
@@ -839,6 +843,9 @@ const DE: TranslationBundle = {
   pickTile: (cat) => `Wähle ein ${cat}-Feld`,
   tileMarked: 'Feld markiert',
   markTimeUp: 'Zeit abgelaufen',
+  yourAnswerWas: (val) => `Deine Antwort: ${val}`,
+  correctAnswerWas: (val) => `Richtige Antwort: ${val}`,
+  noAnswerInTime: 'Keine Antwort rechtzeitig gesendet',
   tabMyCard: (best) => `Meine Karte (${best}/5)`,
   tabAnswers: (n) => `Antworten (${n})`,
   tapTilePrompt: (cat) => `Tippe auf ein ${cat}-Feld`,
@@ -978,6 +985,9 @@ const IT: TranslationBundle = {
   pickTile: (cat) => `Scegli una casella ${cat}`,
   tileMarked: 'Casella segnata',
   markTimeUp: 'Tempo scaduto',
+  yourAnswerWas: (val) => `La tua risposta: ${val}`,
+  correctAnswerWas: (val) => `Risposta corretta: ${val}`,
+  noAnswerInTime: 'Nessuna risposta inviata in tempo',
   tabMyCard: (best) => `Cartella (${best}/5)`,
   tabAnswers: (n) => `Risposte (${n})`,
   tapTilePrompt: (cat) => `Tocca una casella ${cat}`,
@@ -1116,6 +1126,9 @@ const PT: TranslationBundle = {
   pickTile: (cat) => `Escolha uma casa ${cat}`,
   tileMarked: 'Casa marcada',
   markTimeUp: 'Tempo esgotado',
+  yourAnswerWas: (val) => `Sua resposta: ${val}`,
+  correctAnswerWas: (val) => `Resposta correta: ${val}`,
+  noAnswerInTime: 'Nenhuma resposta enviada a tempo',
   tabMyCard: (best) => `Cartela (${best}/5)`,
   tabAnswers: (n) => `Respostas (${n})`,
   tapTilePrompt: (cat) => `Toque em uma casa ${cat}`,

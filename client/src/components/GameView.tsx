@@ -297,6 +297,29 @@ export const GameView: React.FC<GameViewProps> = ({
     return raw;
   };
 
+  const formatCorrectAnswer = () => {
+    const song = round?.revealedSong;
+    if (!round || !song) return '';
+    switch (round.category) {
+      case 'title':
+        return song.title;
+      case 'artist':
+        return song.artist;
+      case 'exact_year':
+        return String(song.year);
+      case 'year_pm2':
+        return `${song.year} (${song.year - 2}–${song.year + 2})`;
+      case 'year_pm3':
+        return `${song.year} (${song.year - 3}–${song.year + 3})`;
+      case 'year_pm4':
+        return `${song.year} (${song.year - 4}–${song.year + 4})`;
+      case 'decade':
+        return `${song.decade}s`;
+      case 'before_2000':
+        return `${song.year < 2000 ? t.before2000Btn : t.after2000Btn} (${song.year})`;
+    }
+  };
+
   const awardTitleFor = (id: string, fallback: string) => {
     if (id === 'fastest') return t.awardFastest;
     if (id === 'accuracy') return t.awardAccuracy;
@@ -695,16 +718,23 @@ export const GameView: React.FC<GameViewProps> = ({
                         ? t.wrongAnswer
                         : t.noAnswer}
                     </div>
-                    <div className="mt-1 text-xs text-white/65">
-                      {myRevealAnswer.isCorrect
-                        ? me.canMarkThisRound && markRemainingSec > 0
-                          ? t.pickTile(catStr.label)
-                          : me.hasMarkedThisRound
-                          ? t.tileMarked
-                          : t.markTimeUp
-                        : myRevealAnswer.rawAnswer
-                        ? t.yourAnswerWas(formatRawAnswer(myRevealAnswer.rawAnswer))
-                        : t.noAnswerInTime}
+                    <div className="mt-1 text-xs text-white/65 space-y-0.5">
+                      <div>
+                        {myRevealAnswer.isCorrect
+                          ? me.canMarkThisRound && markRemainingSec > 0
+                            ? t.pickTile(catStr.label)
+                            : me.hasMarkedThisRound
+                            ? t.tileMarked
+                            : t.markTimeUp
+                          : myRevealAnswer.rawAnswer
+                          ? t.yourAnswerWas(formatRawAnswer(myRevealAnswer.rawAnswer))
+                          : t.noAnswerInTime}
+                      </div>
+                      {!myRevealAnswer.isCorrect && (
+                        <div className="font-bold text-white">
+                          {t.correctAnswerWas(formatCorrectAnswer())}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
