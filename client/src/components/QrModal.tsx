@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Check, Copy, Share2, X } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 
 interface QrModalProps {
   open: boolean;
@@ -17,6 +18,7 @@ export const QrModal: React.FC<QrModalProps> = ({
   onShareLink,
   onClose,
 }) => {
+  const { t } = useI18n();
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,7 +59,7 @@ export const QrModal: React.FC<QrModalProps> = ({
         </button>
 
         <div className="text-xs font-semibold uppercase tracking-wider text-white/50">
-          Escanea para entrar
+          {t.scanToJoin}
         </div>
         <div className="mt-1 font-mono text-2xl font-black tracking-[0.22em] text-white">
           {roomCode}
@@ -67,11 +69,11 @@ export const QrModal: React.FC<QrModalProps> = ({
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
-              alt={`Código QR para la sala ${roomCode}`}
+              alt={`${t.qrCode} ${roomCode}`}
               className="h-full w-full object-contain"
             />
           ) : (
-            <span className="text-xs text-slate-400">Generando QR…</span>
+            <span className="text-xs text-slate-400">{t.generatingQr}</span>
           )}
         </div>
 
@@ -83,7 +85,7 @@ export const QrModal: React.FC<QrModalProps> = ({
           {copied ? (
             <>
               <Check className="h-4 w-4 text-emerald-600" />
-              <span>Enlace copiado</span>
+              <span>{t.linkCopied}</span>
             </>
           ) : (
             <>
@@ -92,7 +94,7 @@ export const QrModal: React.FC<QrModalProps> = ({
               ) : (
                 <Copy className="h-4 w-4" />
               )}
-              <span>Compartir enlace</span>
+              <span>{t.shareLink}</span>
             </>
           )}
         </button>

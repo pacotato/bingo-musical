@@ -14,6 +14,7 @@ import {
   savePlayerName,
 } from './lib/socket';
 import { audioController } from './lib/audioPlayer';
+import { useI18n } from './lib/i18n';
 import { HomeView } from './components/HomeView';
 import { LobbyView } from './components/LobbyView';
 import { GameView } from './components/GameView';
@@ -28,6 +29,7 @@ function parseRoomCodeFromUrl(): string | null {
 }
 
 export const App: React.FC = () => {
+  const { t } = useI18n();
   const [room, setRoom] = useState<RoomPublicState | null>(null);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(() =>
@@ -266,12 +268,12 @@ export const App: React.FC = () => {
   const handleShareLink = useCallback(async () => {
     if (!room) return;
     const shareUrl = `${window.location.origin}/room/${room.code}`;
-    const shareText = `¡Únete a mi partida de Bingo Musical! 🪩🎵 Sala: ${room.code}`;
+    const shareText = t.shareText(room.code);
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Bingo Musical',
+          title: t.appName,
           text: shareText,
           url: shareUrl,
         });
@@ -284,12 +286,12 @@ export const App: React.FC = () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
-      showToast('Enlace copiado al portapapeles');
+      showToast(t.copiedToast);
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      showToast(`Comparte este enlace: ${shareUrl}`);
+      showToast(shareUrl);
     }
-  }, [room, showToast]);
+  }, [room, showToast, t]);
 
   const emitAction = useCallback(
     (event: string, payload?: unknown) => {

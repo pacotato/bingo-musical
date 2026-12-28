@@ -9,6 +9,7 @@ import {
 } from '@bingo-musical/shared';
 
 import { audioController } from '../lib/audioPlayer';
+import { useI18n } from '../lib/i18n';
 
 interface BingoBoardProps {
   card: BingoCard;
@@ -28,6 +29,7 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
   onSelectCell,
   compact = false,
 }) => {
+  const { t } = useI18n();
   const allWinningLines =
     winningLines.length > 0 ? winningLines : winningLine ? [winningLine] : [];
 
@@ -97,7 +99,7 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
                     compact ? 'text-[9px]' : 'text-[10px]'
                   } ${canTap ? 'text-white' : 'text-white/80'}`}
                 >
-                  {meta.shortLabel}
+                  {t.categories[cell.category].shortLabel}
                 </span>
               )}
             </button>

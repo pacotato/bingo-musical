@@ -8,6 +8,7 @@ import {
   Grid3X3,
   HelpCircle,
   LogOut,
+  Music,
   Play,
   QrCode,
   Share2,
@@ -34,7 +35,9 @@ import { RoomChat } from './RoomChat';
 import { HostMenuModal } from './HostMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { QrModal } from './QrModal';
+import { LanguagePicker } from './LanguagePicker';
 import { audioController } from '../lib/audioPlayer';
+import { useI18n } from '../lib/i18n';
 
 interface LobbyViewProps {
   room: RoomPublicState;
@@ -65,7 +68,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onShareLink,
   copied,
 }) => {
+  const { t } = useI18n();
   const [packCounts, setPackCounts] = useState<Record<string, number>>({});
+  const [showPacks, setShowPacks] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showCardPreview, setShowCardPreview] = useState(false);
   const [showHostMenu, setShowHostMenu] = useState(false);
@@ -74,28 +79,34 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const winModeLabel =
     room.settings.winMode === 'two_lines'
-      ? '2 líneas'
+      ? t.twoLines
       : room.settings.winMode === 'full_card'
-      ? 'Cartón lleno'
-      : '1 línea';
+      ? t.fullCard
+      : t.oneLine;
 
   const eraLabel =
     room.settings.eraFilter === 'classic'
-      ? 'Antes 2000'
+      ? t.before2000Short
       : room.settings.eraFilter === 'modern'
-      ? '2000 – hoy'
-      : 'Todas las épocas';
+      ? t.modern2000Short
+      : t.allEras;
 
   const roomModeLabel =
-    room.settings.audioMode === 'host_only' ? 'Modo salón' : 'Online';
+    room.settings.audioMode === 'host_only' ? t.salonShort : t.online;
 
   const optionsSummaryParts = [
     roomModeLabel,
-    ...(room.settings.chatEnabled ? [] : ['Sin chat']),
+    ...(room.settings.chatEnabled ? [] : [t.noChatShort]),
     winModeLabel,
     eraLabel,
     `${room.settings.roundDurationSec}s`,
   ];
+
+  const selectedPacksSummary = MUSIC_PACKS.filter((p) =>
+    room.settings.packs.includes(p.id)
+  )
+    .map((p) => `${p.emoji} ${t.packs[p.id]}`)
+    .join(', ');
 
   useEffect(() => {
     fetch('/api/packs')
@@ -129,19 +140,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       {/* Minimal Header */}
       <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0b0c14]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-md items-center justify-between px-4 py-3">
-          <span className="text-sm font-bold text-white/90">Bingo Musical</span>
+          <span className="text-sm font-bold text-white/90">{t.appName}</span>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onToggleMute}
-              aria-label={muted ? 'Desmutear sonido' : 'Mutear sonido'}
-              title={
-                muted
-                  ? 'Activar el sonido en este dispositivo'
-                  : 'Silenciar la música en este dispositivo'
-              }
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+              aria-label={muted ? t.unmute : t.mute}
+              title={muted ? t.unmuteTooltip : t.muteTooltip}
+              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
                 muted
                   ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
                   : 'bg-white/[0.06] text-white/75 hover:bg-white/10'
@@ -150,23 +157,25 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               {muted ? (
                 <>
                   <Volume2 className="h-3.5 w-3.5" />
-                  <span>Desmutear</span>
+                  <span>{t.unmute}</span>
                 </>
               ) : (
                 <>
                   <VolumeX className="h-3.5 w-3.5" />
-                  <span>Mutear</span>
+                  <span>{t.mute}</span>
                 </>
               )}
             </button>
+
+            <LanguagePicker />
 
             {me.isHost && (
               <button
                 type="button"
                 onClick={() => setShowHostMenu(true)}
-                aria-label="Menú de anfitrión"
-                title="Menú de anfitrión"
-                className="rounded-xl bg-amber-500/15 p-2 text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25 transition"
+                aria-label={t.hostMenu}
+                title={t.hostMenu}
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25 transition"
               >
                 <Crown className="h-4 w-4" />
               </button>
@@ -175,9 +184,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <button
               type="button"
               onClick={onLeave}
-              aria-label="Salir de la sala"
-              title="Salir de la sala"
-              className="rounded-xl bg-white/[0.05] p-2 text-white/55 hover:text-white transition"
+              aria-label={t.leaveRoom}
+              title={t.leaveRoom}
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/55 hover:text-white transition"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -185,13 +194,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         </div>
       </header>
 
-      <main className="mx-auto max-w-md space-y-6 px-4 pt-5">
+      <main className="mx-auto max-w-md space-y-5 px-4 pt-5">
         {/* Compact Room Code + Share + Players */}
         <section className="rounded-2xl bg-white/[0.045] p-4 ring-1 ring-white/[0.08]">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[11px] font-medium text-white/45">
-                Código de sala
+                {t.roomCode}
               </div>
               <div className="font-mono text-3xl font-black tracking-[0.18em] text-white leading-tight">
                 {room.code}
@@ -202,8 +211,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowQrModal(true)}
-                aria-label="Mostrar código QR"
-                title="Código QR"
+                aria-label={t.qrCode}
+                title={t.qrCode}
                 className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.08] text-white/85 hover:bg-white/15 active:scale-95 transition"
               >
                 <QrCode className="h-4 w-4" />
@@ -212,13 +221,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               <button
                 type="button"
                 onClick={onShareLink}
-                title="Compartir o copiar el enlace de invitación"
+                title={t.inviteTooltip}
                 className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-950 active:scale-95 transition"
               >
                 {copied ? (
                   <>
                     <Check className="h-4 w-4 text-emerald-600" />
-                    <span>Copiado</span>
+                    <span>{t.copied}</span>
                   </>
                 ) : (
                   <>
@@ -227,7 +236,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     ) : (
                       <Copy className="h-4 w-4" />
                     )}
-                    <span>Invitar</span>
+                    <span>{t.invite}</span>
                   </>
                 )}
               </button>
@@ -236,8 +245,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
           <div className="mt-4 border-t border-white/[0.07] pt-3">
             <div className="mb-2 flex items-center justify-between text-xs text-white/50">
-              <span>Jugadores ({room.players.length})</span>
-              <span>{me.isHost ? 'Eres el anfitrión' : 'Esperando inicio'}</span>
+              <span>{t.playersCount(room.players.length)}</span>
+              <span>{me.isHost ? t.youAreHost : t.waitingStart}</span>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -251,7 +260,6 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   }`}
                 >
                   <span
-                    title={p.connected ? 'En línea' : 'Desconectado'}
                     className={`h-2 w-2 rounded-full shrink-0 ${
                       p.connected ? 'bg-emerald-400' : 'bg-rose-500'
                     }`}
@@ -264,71 +272,19 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </div>
         </section>
 
-        {/* Music Packs — Compact Scannable Grid */}
-        <section>
-          <div className="mb-2.5 flex items-baseline justify-between px-1">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-white/55">
-              Música
-            </h2>
-            <span className="text-xs text-white/40">
-              {room.remainingSongsInDeck} temas
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            {MUSIC_PACKS.map((pack) => {
-              const selected = room.settings.packs.includes(pack.id);
-              const count = packCounts[pack.id];
-              return (
-                <button
-                  key={pack.id}
-                  type="button"
-                  disabled={!me.isHost}
-                  onClick={() => togglePack(pack.id)}
-                  className={`flex items-center gap-2.5 rounded-2xl px-3 py-3 text-left transition ${
-                    selected
-                      ? 'bg-cyan-500/15 text-white ring-1 ring-cyan-400/50'
-                      : 'bg-white/[0.035] text-white/50 ring-1 ring-white/[0.06]'
-                  } ${me.isHost ? 'active:scale-[0.98]' : 'cursor-default'}`}
-                >
-                  <span className="text-lg leading-none">{pack.emoji}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-bold leading-tight">
-                      {pack.name}
-                    </div>
-                    {count !== undefined && (
-                      <div className="mt-0.5 text-[10px] text-white/45">
-                        {count} temas
-                      </div>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
         {/* Difficulty — Clean Segmented Control */}
         <section>
-          <div className="mb-2.5 px-1">
+          <div className="mb-2 px-1">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-white/55">
-              Dificultad
+              {t.difficulty}
             </h2>
           </div>
 
           <div className="grid grid-cols-2 rounded-2xl bg-white/[0.045] p-1 ring-1 ring-white/[0.07]">
             {(
               [
-                {
-                  id: 'expert' as DifficultyMode,
-                  label: 'Experto',
-                  tip: 'Título, Artista, Año exacto, Año ±3 y Década',
-                },
-                {
-                  id: 'easy' as DifficultyMode,
-                  label: 'Fácil',
-                  tip: 'Artista, ¿Antes del 2000?, Año ±4, Año ±2 y Década',
-                },
+                { id: 'expert' as DifficultyMode, label: t.expert, tip: t.expertTip },
+                { id: 'easy' as DifficultyMode, label: t.easy, tip: t.easyTip },
               ] as const
             ).map((opt) => {
               const active = room.settings.difficulty === opt.id;
@@ -351,7 +307,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             })}
           </div>
 
-          <div className="mt-2.5 flex flex-wrap gap-1.5 px-0.5">
+          <div className="mt-2 flex flex-wrap gap-1.5 px-0.5">
             {activeCategories.map((catId) => {
               const cat = CATEGORIES[catId];
               return (
@@ -363,34 +319,98 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: cat.colorHex }}
                   />
-                  {cat.label}
+                  {t.categories[catId].label}
                 </span>
               );
             })}
           </div>
         </section>
 
-        {/* Secondary Collapsible Controls (Audio Mode, Timer, Card Preview) */}
+        {/* Collapsible Music Packs + Collapsible Options + Utility Buttons */}
         <section className="space-y-2">
+          {/* 1. Music Packs Collapsible Row (Option 1) */}
+          <div className="rounded-2xl bg-white/[0.035] ring-1 ring-white/[0.07]">
+            <button
+              type="button"
+              onClick={() => setShowPacks((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-xs font-semibold text-white/80"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <Music className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                <span className="truncate">
+                  {t.music} ·{' '}
+                  <span className="text-white/55">{selectedPacksSummary}</span>
+                </span>
+              </span>
+              <span className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[11px] font-medium text-white/40">
+                  {t.tracksCount(room.remainingSongsInDeck)}
+                </span>
+                {showPacks ? (
+                  <ChevronUp className="h-4 w-4 text-white/45" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-white/45" />
+                )}
+              </span>
+            </button>
+
+            {showPacks && (
+              <div className="border-t border-white/[0.07] p-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {MUSIC_PACKS.map((pack) => {
+                    const selected = room.settings.packs.includes(pack.id);
+                    const count = packCounts[pack.id];
+                    return (
+                      <button
+                        key={pack.id}
+                        type="button"
+                        disabled={!me.isHost}
+                        onClick={() => togglePack(pack.id)}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition ${
+                          selected
+                            ? 'bg-cyan-500/15 text-white ring-1 ring-cyan-400/50'
+                            : 'bg-white/[0.03] text-white/50 ring-1 ring-white/[0.05]'
+                        } ${me.isHost ? 'active:scale-[0.98]' : 'cursor-default'}`}
+                      >
+                        <span className="text-base leading-none">{pack.emoji}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-bold leading-tight">
+                            {t.packs[pack.id]}
+                          </div>
+                          {count !== undefined && (
+                            <div className="mt-0.5 text-[10px] text-white/45">
+                              {t.tracksCount(count)}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 2. Options Collapsible Row (matching exact order with summary) */}
           <div className="rounded-2xl bg-white/[0.035] ring-1 ring-white/[0.07]">
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-white/75"
+              className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-xs font-semibold text-white/80"
             >
-              <span className="flex items-center gap-2">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-white/45" />
-                <span>
-                  Opciones ·{' '}
+              <span className="flex min-w-0 items-center gap-2">
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-white/45" />
+                <span className="truncate">
+                  {t.options} ·{' '}
                   <span className="text-white/50">
                     {optionsSummaryParts.join(' · ')}
                   </span>
                 </span>
               </span>
               {showAdvanced ? (
-                <ChevronUp className="h-4 w-4 text-white/45" />
+                <ChevronUp className="h-4 w-4 shrink-0 text-white/45" />
               ) : (
-                <ChevronDown className="h-4 w-4 text-white/45" />
+                <ChevronDown className="h-4 w-4 shrink-0 text-white/45" />
               )}
             </button>
 
@@ -399,20 +419,16 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 {/* 1. Modo de sala */}
                 <div>
                   <div className="mb-1.5 text-[11px] font-medium text-white/50">
-                    Modo de sala
+                    {t.roomMode}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        {
-                          id: 'all' as AudioMode,
-                          label: 'Online',
-                          tip: 'La música suena en todos los dispositivos y el chat está activo',
-                        },
+                        { id: 'all' as AudioMode, label: t.online, tip: t.onlineTip },
                         {
                           id: 'host_only' as AudioMode,
-                          label: 'Modo salón (todos juntos)',
-                          tip: 'La música suena solo en el dispositivo del anfitrión para evitar eco y oculta el chat',
+                          label: t.salonMode,
+                          tip: t.salonTip,
                         },
                       ] as const
                     ).map((opt) => {
@@ -440,20 +456,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 {/* 2. Chat de la sala */}
                 <div>
                   <div className="mb-1.5 text-[11px] font-medium text-white/50">
-                    Chat de la sala
+                    {t.roomChat}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      {
-                        val: true,
-                        label: 'Chat activado',
-                        tip: 'Los jugadores pueden enviarse mensajes en directo',
-                      },
-                      {
-                        val: false,
-                        label: 'Chat desactivado',
-                        tip: 'Oculta el chat para dejar la pantalla más limpia',
-                      },
+                      { val: true, label: t.chatOn, tip: t.chatOnTip },
+                      { val: false, label: t.chatOff, tip: t.chatOffTip },
                     ].map((opt) => {
                       const active = room.settings.chatEnabled === opt.val;
                       return (
@@ -481,26 +489,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 {/* 3. Objetivo para ganar */}
                 <div>
                   <div className="mb-1.5 text-[11px] font-medium text-white/50">
-                    Objetivo para ganar
+                    {t.winGoal}
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {(
                       [
-                        {
-                          id: 'one_line' as WinMode,
-                          label: '1 línea',
-                          tip: 'Gana quien complete 1 fila horizontal o 1 columna vertical',
-                        },
-                        {
-                          id: 'two_lines' as WinMode,
-                          label: '2 líneas',
-                          tip: 'Gana quien complete 2 filas o columnas (sin diagonales)',
-                        },
-                        {
-                          id: 'full_card' as WinMode,
-                          label: 'Cartón lleno',
-                          tip: 'Partida larga: gana quien tache las 25 casillas',
-                        },
+                        { id: 'one_line' as WinMode, label: t.oneLine, tip: t.oneLineTip },
+                        { id: 'two_lines' as WinMode, label: t.twoLines, tip: t.twoLinesTip },
+                        { id: 'full_card' as WinMode, label: t.fullCard, tip: t.fullCardTip },
                       ] as const
                     ).map((opt) => {
                       const active = room.settings.winMode === opt.id;
@@ -527,25 +523,21 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 {/* 4. Época musical */}
                 <div>
                   <div className="mb-1.5 text-[11px] font-medium text-white/50">
-                    Época musical
+                    {t.eraTitle}
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {(
                       [
-                        {
-                          id: 'all' as EraFilter,
-                          label: 'Todas las épocas',
-                          tip: 'Incluye canciones de todas las décadas',
-                        },
+                        { id: 'all' as EraFilter, label: t.allEras, tip: t.allErasTip },
                         {
                           id: 'classic' as EraFilter,
-                          label: 'Antes 2000',
-                          tip: 'Solo canciones publicadas hasta 1999',
+                          label: t.before2000Short,
+                          tip: t.before2000Tip,
                         },
                         {
                           id: 'modern' as EraFilter,
-                          label: '2000 – hoy',
-                          tip: 'Solo canciones publicadas desde el año 2000 en adelante',
+                          label: t.modern2000Short,
+                          tip: t.modern2000Tip,
                         },
                       ] as const
                     ).map((opt) => {
@@ -574,7 +566,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 {me.isHost && (
                   <div>
                     <div className="mb-1.5 text-[11px] font-medium text-white/50">
-                      Tiempo por ronda
+                      {t.roundTime}
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       {[20, 25, 30].map((sec) => {
@@ -583,7 +575,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           <button
                             key={sec}
                             type="button"
-                            title={`Cada ronda durará ${sec} segundos para responder`}
+                            title={t.roundTimeTip(sec)}
                             onClick={() =>
                               onUpdateSettings({ roundDurationSec: sec })
                             }
@@ -604,26 +596,26 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             )}
           </div>
 
-          {/* Quick Utility Row: Card Preview + How to Play (visible to ALL players) */}
+          {/* 3. Quick Utility Row: Card Preview + How to Play */}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setShowCardPreview((v) => !v)}
-              title="Ver la distribución de categorías de tu cartón 5×5"
+              title={t.myCardTip}
               className="flex items-center justify-center gap-2 rounded-2xl bg-white/[0.035] px-3 py-3 text-xs font-semibold text-white/75 ring-1 ring-white/[0.07] hover:bg-white/[0.07] transition"
             >
               <Grid3X3 className="h-3.5 w-3.5 text-white/50" />
-              <span>{showCardPreview ? 'Ocultar cartón' : 'Mi cartón 5×5'}</span>
+              <span>{showCardPreview ? t.hideCard : t.myCard}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowRules(true)}
-              title="Leer un resumen rápido de las reglas del juego"
+              title={t.howToPlayTip}
               className="flex items-center justify-center gap-2 rounded-2xl bg-white/[0.035] px-3 py-3 text-xs font-semibold text-white/75 ring-1 ring-white/[0.07] hover:bg-white/[0.07] transition"
             >
               <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
-              <span>Cómo se juega</span>
+              <span>{t.howToPlay}</span>
             </button>
           </div>
 
@@ -662,15 +654,16 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-pink-500 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-pink-500/25 hover:bg-pink-400 active:scale-[0.98] transition"
             >
               <Play className="h-4 w-4 fill-white" />
-              <span>Empezar partida</span>
+              <span>{t.startGame}</span>
             </button>
           ) : (
             <div className="rounded-2xl bg-white/[0.05] py-3 text-center text-xs font-medium text-white/60">
-              Esperando a que el anfitrión inicie la partida…
+              {t.waitingHostStart}
             </div>
           )}
         </div>
       </div>
+
       <HostMenuModal
         open={showHostMenu}
         settings={room.settings}

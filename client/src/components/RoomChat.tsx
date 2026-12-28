@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, MessageCircle } from 'lucide-react';
 import type { ChatMessage } from '@bingo-musical/shared';
+import { useI18n } from '../lib/i18n';
 
 interface RoomChatProps {
   messages: ChatMessage[];
@@ -13,6 +14,7 @@ export const RoomChat: React.FC<RoomChatProps> = ({
   myPlayerId,
   onSend,
 }) => {
+  const { t } = useI18n();
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
@@ -50,7 +52,7 @@ export const RoomChat: React.FC<RoomChatProps> = ({
       <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-2">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/50">
           <MessageCircle className="h-3.5 w-3.5" />
-          <span>Chat</span>
+          <span>{t.chatHeader}</span>
         </span>
         {messages.length > 0 && (
           <span className="text-[10px] text-white/30">
@@ -67,7 +69,7 @@ export const RoomChat: React.FC<RoomChatProps> = ({
       >
         {messages.length === 0 ? (
           <div className="flex h-full items-center justify-center text-white/30">
-            Aún no hay mensajes…
+            {t.chatEmpty}
           </div>
         ) : (
           messages.map((msg) => {
@@ -98,14 +100,14 @@ export const RoomChat: React.FC<RoomChatProps> = ({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           maxLength={200}
-          placeholder="Escribe un mensaje..."
+          placeholder={t.chatPlaceholder}
           autoComplete="off"
           className="min-w-0 flex-1 rounded-xl bg-white/[0.06] px-3 py-2 text-xs font-medium text-white placeholder:text-white/30 focus:bg-white/[0.09] focus:outline-none focus:ring-1 focus:ring-white/25 transition"
         />
         <button
           type="submit"
           disabled={!draft.trim()}
-          aria-label="Enviar mensaje"
+          aria-label={t.sendMessage}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-pink-500 text-white active:scale-95 disabled:opacity-30 transition"
         >
           <ArrowUp className="h-4 w-4 stroke-[2.75]" />

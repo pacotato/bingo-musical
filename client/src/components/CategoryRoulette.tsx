@@ -5,6 +5,7 @@ import {
   type CategoryId,
   type DifficultyMode,
 } from '@bingo-musical/shared';
+import { useI18n } from '../lib/i18n';
 
 interface CategoryRouletteProps {
   difficulty: DifficultyMode;
@@ -19,6 +20,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
   targetCategory,
   roundNumber,
 }) => {
+  const { t } = useI18n();
   const categories = MODE_CATEGORIES[difficulty];
   const sliceAngle = 360 / categories.length;
   const targetIndex = Math.max(0, categories.indexOf(targetCategory));
@@ -149,7 +151,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
                       transform={`rotate(${midAngle}, ${labelPos.x}, ${labelPos.y})`}
                       style={{ textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}
                     >
-                      {cat.shortLabel}
+                      {t.categories[catId].shortLabel}
                     </text>
                   </g>
                 );
@@ -176,7 +178,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
         </div>
 
         <p className="mt-5 text-sm font-medium text-white/50">
-          Girando la ruleta…
+          {t.spinningWheel}
         </p>
       </div>
 
@@ -191,13 +193,13 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
             }}
           >
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-white/80">
-              Categoría de la ronda
+              {t.roundCategory}
             </div>
             <div className="mt-2 text-3xl sm:text-4xl font-black tracking-tight text-white">
-              {meta.label}
+              {t.categories[targetCategory].label}
             </div>
             <p className="mt-2.5 text-sm font-semibold text-white/90">
-              {meta.prompt}
+              {t.categories[targetCategory].prompt}
             </p>
             <div className="mt-6 flex justify-center">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/25 font-mono text-4xl font-black text-white ring-2 ring-white/30">

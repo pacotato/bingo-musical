@@ -1,38 +1,17 @@
 import React from 'react';
 import { HelpCircle, X } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 
 interface HowToPlayModalProps {
   open: boolean;
   onClose: () => void;
 }
 
-const STEPS = [
-  {
-    num: '1',
-    title: 'Gira la ruleta',
-    desc: 'Al empezar cada ronda, la ruleta elige una categoría de color (Título, Artista, Año, Década…).',
-  },
-  {
-    num: '2',
-    title: 'Escucha y responde',
-    desc: 'Suena un fragmento de canción. Escribe o gira las ruedas antes de que acabe el tiempo (si se agota, se envía lo que tengas en pantalla).',
-  },
-  {
-    num: '3',
-    title: 'Tacha tu cartón',
-    desc: 'Si aciertas, tienes 10 segundos para elegir y tachar una casilla de ese color en tu cartón 5×5.',
-  },
-  {
-    num: '4',
-    title: '¡Canta BINGO!',
-    desc: 'Gana quien complete primero el objetivo de la sala en fila horizontal o columna vertical (las diagonales no cuentan).',
-  },
-];
-
 export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
   open,
   onClose,
 }) => {
+  const { t } = useI18n();
   if (!open) return null;
 
   return (
@@ -47,7 +26,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Cerrar"
+          aria-label={t.close}
           className="absolute right-3.5 top-3.5 rounded-full p-1.5 text-white/40 hover:bg-white/10 hover:text-white transition"
         >
           <X className="h-4 w-4" />
@@ -56,18 +35,18 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
         <div className="mb-4 flex items-center gap-2">
           <HelpCircle className="h-5 w-5 text-cyan-400" />
           <h3 className="text-base font-extrabold text-white">
-            Cómo se juega
+            {t.howToPlay}
           </h3>
         </div>
 
         <ol className="space-y-3">
-          {STEPS.map((s) => (
+          {t.rulesSteps.map((s, idx) => (
             <li
-              key={s.num}
+              key={idx}
               className="flex items-start gap-3 rounded-2xl bg-white/[0.04] p-3"
             >
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pink-500/20 font-mono text-xs font-black text-pink-300">
-                {s.num}
+                {idx + 1}
               </span>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-white">{s.title}</div>
@@ -81,14 +60,12 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
 
         <div className="mt-4 space-y-1.5 rounded-2xl bg-white/[0.03] px-3.5 py-3 text-[11px] leading-relaxed text-white/50">
           <p>
-            <strong className="text-white/80">Truco:</strong> No hace falta
-            poner tildes ni escribirlo perfecto; también valen apellidos
-            conocidos (ej. <em>Bisbal</em>).
+            <strong className="text-white/80">{t.rulesTipTitle}</strong>{' '}
+            {t.rulesTipBody}
           </p>
           <p>
-            <strong className="text-white/80">Modo salón:</strong> Si estáis en
-            la misma habitación, activa <em>Modo salón</em> para que suene solo
-            en un móvil y evitar eco.
+            <strong className="text-white/80">{t.rulesSalonTitle}</strong>{' '}
+            {t.rulesSalonBody}
           </p>
         </div>
 
@@ -97,7 +74,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
           onClick={onClose}
           className="mt-4 w-full rounded-xl bg-white py-2.5 text-xs font-bold text-slate-950 active:scale-95 transition"
         >
-          ¡Entendido!
+          {t.gotIt}
         </button>
       </div>
     </div>

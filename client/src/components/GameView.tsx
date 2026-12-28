@@ -30,7 +30,9 @@ import { DecadeWheelPicker, YearWheelPicker } from './WheelPicker';
 import { RoomChat } from './RoomChat';
 import { HostMenuModal } from './HostMenuModal';
 import { QrModal } from './QrModal';
+import { LanguagePicker } from './LanguagePicker';
 import { audioController } from '../lib/audioPlayer';
+import { useI18n } from '../lib/i18n';
 
 interface GameViewProps {
   room: RoomPublicState;
@@ -77,8 +79,10 @@ export const GameView: React.FC<GameViewProps> = ({
   onShareLink,
   onLeave,
 }) => {
+  const { t } = useI18n();
   const round = room.currentRound;
   const catMeta = round ? CATEGORIES[round.category] : null;
+  const catStr = round ? t.categories[round.category] : null;
 
   const [textAnswer, setTextAnswer] = useState('');
   const [yearAnswer, setYearAnswer] = useState(1995);
@@ -234,10 +238,10 @@ export const GameView: React.FC<GameViewProps> = ({
       } else if (catMeta.inputType === 'before_2000' && before2000Answer) {
         val = before2000Answer;
         label =
-          before2000Answer === 'before' ? 'Antes del 2000' : '2000 o después';
+          before2000Answer === 'before' ? t.before2000Btn : t.after2000Btn;
       }
     } else if (catMeta.inputType === 'before_2000') {
-      label = overrideVal === 'before' ? 'Antes del 2000' : '2000 o después';
+      label = overrideVal === 'before' ? t.before2000Btn : t.after2000Btn;
     }
 
     if (!val) return;
@@ -282,14 +286,21 @@ export const GameView: React.FC<GameViewProps> = ({
     round?.category === 'title' || round?.category === 'artist';
 
   const formatRawAnswer = (raw: string) => {
-    if (!raw) return 'Sin respuesta';
+    if (!raw) return t.noAnswerShort;
     if (round?.category === 'before_2000') {
-      return raw === 'before' ? 'Antes del 2000' : '2000 o después';
+      return raw === 'before' ? t.before2000Btn : t.after2000Btn;
     }
     if (round?.category === 'decade') {
       return `${raw}s`;
     }
     return raw;
+  };
+
+  const awardTitleFor = (id: string, fallback: string) => {
+    if (id === 'fastest') return t.awardFastest;
+    if (id === 'accuracy') return t.awardAccuracy;
+    if (id === 'streak') return t.awardStreak;
+    return fallback;
   };
 
   return (
@@ -300,7 +311,7 @@ export const GameView: React.FC<GameViewProps> = ({
           <div className="flex items-center gap-2">
             {round && (
               <span className="text-xs font-bold text-white/85">
-                Ronda {round.roundNumber}
+                {t.roundNum(round.roundNumber)}
               </span>
             )}
             <span className="font-mono text-[11px] text-white/35">
@@ -312,13 +323,9 @@ export const GameView: React.FC<GameViewProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              aria-label={muted ? 'Desmutear sonido' : 'Mutear sonido'}
-              title={
-                muted
-                  ? 'Activar el sonido en este dispositivo'
-                  : 'Silenciar la música en este dispositivo'
-              }
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+              aria-label={muted ? t.unmute : t.mute}
+              title={muted ? t.unmuteTooltip : t.muteTooltip}
+              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
                 muted
                   ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
                   : 'bg-white/[0.06] text-white/75 hover:bg-white/10'
@@ -327,23 +334,25 @@ export const GameView: React.FC<GameViewProps> = ({
               {muted ? (
                 <>
                   <Volume2 className="h-3.5 w-3.5" />
-                  <span>Desmutear</span>
+                  <span>{t.unmute}</span>
                 </>
               ) : (
                 <>
                   <VolumeX className="h-3.5 w-3.5" />
-                  <span>Mutear</span>
+                  <span>{t.mute}</span>
                 </>
               )}
             </button>
+
+            <LanguagePicker />
 
             {me.isHost && (
               <button
                 type="button"
                 onClick={() => setShowHostMenu(true)}
-                aria-label="Menú de anfitrión"
-                title="Menú de anfitrión"
-                className="rounded-xl bg-amber-500/15 p-2 text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25 transition"
+                aria-label={t.hostMenu}
+                title={t.hostMenu}
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25 transition"
               >
                 <Crown className="h-4 w-4" />
               </button>
@@ -352,9 +361,9 @@ export const GameView: React.FC<GameViewProps> = ({
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
-              aria-label="Código QR"
-              title="Código QR"
-              className="rounded-xl bg-white/[0.05] p-2 text-white/55 hover:text-white transition"
+              aria-label={t.qrCode}
+              title={t.qrCode}
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/55 hover:text-white transition"
             >
               <QrCode className="h-4 w-4" />
             </button>
@@ -362,9 +371,9 @@ export const GameView: React.FC<GameViewProps> = ({
             <button
               type="button"
               onClick={onShareLink}
-              aria-label="Invitar amigos"
-              title="Compartir enlace de invitación"
-              className="rounded-xl bg-white/[0.05] p-2 text-white/55 hover:text-white transition"
+              aria-label={t.invite}
+              title={t.inviteTooltip}
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/55 hover:text-white transition"
             >
               <Share2 className="h-4 w-4" />
             </button>
@@ -372,9 +381,9 @@ export const GameView: React.FC<GameViewProps> = ({
             <button
               type="button"
               onClick={onLeave}
-              aria-label="Salir"
-              title="Salir de la sala"
-              className="rounded-xl bg-white/[0.05] p-2 text-white/45 hover:text-white transition"
+              aria-label={t.leaveRoom}
+              title={t.leaveRoom}
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/45 hover:text-white transition"
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -409,7 +418,7 @@ export const GameView: React.FC<GameViewProps> = ({
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-500/20 px-4 py-3 text-xs font-bold text-amber-200 ring-1 ring-amber-400/50"
             >
               <Volume2 className="h-4 w-4" />
-              <span>Toca para activar el audio</span>
+              <span>{t.tapToEnableAudio}</span>
             </button>
           )}
 
@@ -423,7 +432,7 @@ export const GameView: React.FC<GameViewProps> = ({
         )}
 
         {/* ==================== PHASE: PLAYING ==================== */}
-        {room.phase === 'playing' && round && catMeta && (
+        {room.phase === 'playing' && round && catMeta && catStr && (
           <div className="space-y-5">
             {/* Compact Question Header */}
             <div className="space-y-2.5">
@@ -432,7 +441,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-white"
                   style={{ backgroundColor: catMeta.colorHex }}
                 >
-                  {catMeta.label}
+                  {catStr.label}
                 </span>
 
                 <div className="flex items-center gap-2.5">
@@ -460,14 +469,12 @@ export const GameView: React.FC<GameViewProps> = ({
               </div>
 
               <h2 className="text-xl font-extrabold tracking-tight text-white">
-                {catMeta.prompt}
+                {catStr.prompt}
               </h2>
 
               {(!round.audioReady || muted) && (
                 <p className="text-xs text-white/45">
-                  {!round.audioReady
-                    ? 'Audio no disponible para este clip.'
-                    : 'En silencio · pulsa "Desmutear" arriba para escuchar.'}
+                  {!round.audioReady ? t.audioUnavailable : t.mutedHint}
                 </p>
               )}
             </div>
@@ -488,8 +495,8 @@ export const GameView: React.FC<GameViewProps> = ({
                     onChange={(e) => setTextAnswer(e.target.value)}
                     placeholder={
                       round.category === 'title'
-                        ? 'Título de la canción...'
-                        : 'Artista o grupo...'
+                        ? t.titlePlaceholder
+                        : t.artistPlaceholder
                     }
                     autoFocus
                     className="w-full rounded-2xl bg-white/[0.06] px-4 py-4 text-base font-semibold text-white ring-1 ring-white/10 placeholder:text-white/25 focus:bg-white/[0.08] focus:ring-2 focus:ring-white/40 focus:outline-none transition"
@@ -503,8 +510,8 @@ export const GameView: React.FC<GameViewProps> = ({
                     <CheckCircle2 className="h-5 w-5" />
                     <span>
                       {me.hasAnsweredCurrentRound
-                        ? 'Actualizar respuesta'
-                        : 'Confirmar respuesta'}
+                        ? t.updateAnswer
+                        : t.confirmAnswer}
                     </span>
                   </button>
                 </form>
@@ -526,8 +533,8 @@ export const GameView: React.FC<GameViewProps> = ({
                     <CheckCircle2 className="h-5 w-5" />
                     <span>
                       {me.hasAnsweredCurrentRound
-                        ? `Actualizar a ${yearAnswer}`
-                        : `Confirmar ${yearAnswer}`}
+                        ? t.updateVal(String(yearAnswer))
+                        : t.confirmVal(String(yearAnswer))}
                     </span>
                   </button>
                 </div>
@@ -549,8 +556,8 @@ export const GameView: React.FC<GameViewProps> = ({
                     <CheckCircle2 className="h-5 w-5" />
                     <span>
                       {me.hasAnsweredCurrentRound
-                        ? `Actualizar a ${decadeAnswer}s`
-                        : `Confirmar ${decadeAnswer}s`}
+                        ? t.updateVal(`${decadeAnswer}s`)
+                        : t.confirmVal(`${decadeAnswer}s`)}
                     </span>
                   </button>
                 </div>
@@ -571,7 +578,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     }`}
                   >
                     <span className="text-base font-extrabold">
-                      Antes del 2000
+                      {t.before2000Btn}
                     </span>
                     <span className="mt-1 text-xs opacity-65">≤ 1999</span>
                   </button>
@@ -589,7 +596,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     }`}
                   >
                     <span className="text-base font-extrabold">
-                      2000 o después
+                      {t.after2000Btn}
                     </span>
                     <span className="mt-1 text-xs opacity-65">≥ 2000</span>
                   </button>
@@ -598,7 +605,7 @@ export const GameView: React.FC<GameViewProps> = ({
 
               {me.hasAnsweredCurrentRound && submittedDisplay && (
                 <p className="text-center text-xs font-medium text-emerald-300">
-                  ✓ Guardada: <span className="font-bold">{submittedDisplay}</span>
+                  ✓ {t.savedAnswer(submittedDisplay)}
                 </p>
               )}
             </div>
@@ -606,14 +613,14 @@ export const GameView: React.FC<GameViewProps> = ({
             {/* Quiet Footer Meta Row */}
             <div className="flex items-center justify-between border-t border-white/[0.07] pt-3 text-xs text-white/45">
               <span>
-                {round.answeredCount}/{round.totalActivePlayers} respondieron
+                {t.answeredCount(round.answeredCount, round.totalActivePlayers)}
               </span>
 
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setShowCardDuringPlay((v) => !v)}
-                  title="Ver tu cartón 5×5"
+                  title={t.myCardTip}
                   className="inline-flex items-center gap-1 font-semibold text-white/60 hover:text-white transition"
                 >
                   <Grid3X3 className="h-3.5 w-3.5" />
@@ -624,11 +631,11 @@ export const GameView: React.FC<GameViewProps> = ({
                   <button
                     type="button"
                     onClick={onEndRoundNow}
-                    title="Terminar el tiempo de esta ronda ahora y revelar la canción"
+                    title={t.skipTip}
                     className="inline-flex items-center gap-1 font-semibold text-white/65 hover:text-white transition"
                   >
                     <FastForward className="h-3.5 w-3.5" />
-                    <span>Saltar</span>
+                    <span>{t.skip}</span>
                   </button>
                 )}
               </div>
@@ -647,7 +654,7 @@ export const GameView: React.FC<GameViewProps> = ({
         )}
 
         {/* ==================== PHASE: REVEAL ==================== */}
-        {room.phase === 'reveal' && round && catMeta && round.revealedSong && (
+        {room.phase === 'reveal' && round && catMeta && catStr && round.revealedSong && (
           <div className="space-y-4">
             {/* Prominent Acertaste / Fallaste Result Banner */}
             {myRevealAnswer && (
@@ -681,21 +688,21 @@ export const GameView: React.FC<GameViewProps> = ({
                       }`}
                     >
                       {myRevealAnswer.isCorrect
-                        ? '¡ACERTASTE!'
+                        ? t.youGotIt
                         : myRevealAnswer.rawAnswer
-                        ? 'FALLASTE'
-                        : 'SIN RESPUESTA'}
+                        ? t.wrongAnswer
+                        : t.noAnswer}
                     </div>
                     <div className="mt-1 text-xs text-white/65">
                       {myRevealAnswer.isCorrect
                         ? me.canMarkThisRound && markRemainingSec > 0
-                          ? `Elige una casilla ${catMeta.label}`
+                          ? t.pickTile(catStr.label)
                           : me.hasMarkedThisRound
-                          ? 'Casilla tachada'
-                          : 'Tiempo de marcar finalizado'
+                          ? t.tileMarked
+                          : t.markTimeUp
                         : myRevealAnswer.rawAnswer
-                        ? `Tu respuesta: ${formatRawAnswer(myRevealAnswer.rawAnswer)}`
-                        : 'No enviaste respuesta a tiempo'}
+                        ? t.yourAnswerWas(formatRawAnswer(myRevealAnswer.rawAnswer))
+                        : t.noAnswerInTime}
                     </div>
                   </div>
                 </div>
@@ -750,7 +757,8 @@ export const GameView: React.FC<GameViewProps> = ({
               {round.revealedSong.audioUrl && (
                 <button
                   type="button"
-                  aria-label="Volver a escuchar"
+                  aria-label={t.replayAudio}
+                  title={t.replayAudio}
                   onClick={() => {
                     audioController.unlock();
                     audioController.playTrack(round.revealedSong!.audioUrl!, 0);
@@ -774,7 +782,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     : 'text-white/60 hover:text-white'
                 }`}
               >
-                <span>Mi cartón ({me.bestLineCount}/5)</span>
+                <span>{t.tabMyCard(me.bestLineCount)}</span>
                 {me.canMarkThisRound && (
                   <span className="h-2 w-2 rounded-full bg-pink-500 animate-pulse" />
                 )}
@@ -789,7 +797,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     : 'text-white/60 hover:text-white'
                 }`}
               >
-                <span>Respuestas ({round.answers.length})</span>
+                <span>{t.tabAnswers(round.answers.length)}</span>
               </button>
             </div>
 
@@ -800,10 +808,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   <div className="space-y-2">
                     <div className="flex items-center justify-between px-1 text-xs font-bold">
                       <span className="text-white">
-                        Toca una casilla{' '}
-                        <span style={{ color: catMeta.colorHex }}>
-                          {catMeta.label}
-                        </span>
+                        {t.tapTilePrompt(catStr.label)}
                       </span>
                       <span
                         className={`font-mono ${
@@ -830,7 +835,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   </div>
                 ) : me.hasMarkedThisRound ? (
                   <p className="text-center text-xs font-medium text-emerald-300">
-                    ✓ Casilla tachada en esta ronda
+                    {t.tileMarkedThisRound}
                   </p>
                 ) : null}
 
@@ -856,8 +861,7 @@ export const GameView: React.FC<GameViewProps> = ({
               <section className="space-y-2">
                 {me.isHost && isTextCategory && (
                   <p className="px-1 text-[11px] text-white/45">
-                    Como anfitrión puedes tocar el estado de una respuesta para
-                    aprobarla o anularla.
+                    {t.hostOverrideHint}
                   </p>
                 )}
 
@@ -874,7 +878,6 @@ export const GameView: React.FC<GameViewProps> = ({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span
-                            title={isOnline ? 'En línea' : 'Desconectado'}
                             className={`h-2 w-2 rounded-full shrink-0 ${
                               isOnline ? 'bg-emerald-400' : 'bg-rose-500'
                             }`}
@@ -887,7 +890,7 @@ export const GameView: React.FC<GameViewProps> = ({
                           </span>
                           {!isOnline && (
                             <span className="text-[10px] font-medium text-rose-400">
-                              Offline
+                              {t.offline}
                             </span>
                           )}
                           {p && p.bestLineCount >= 4 && (
@@ -904,7 +907,7 @@ export const GameView: React.FC<GameViewProps> = ({
                       <div className="flex items-center gap-2 shrink-0">
                         {p?.canMarkThisRound && (
                           <span className="text-[11px] font-medium text-amber-300">
-                            Marcando…
+                            {t.marking}
                           </span>
                         )}
 
@@ -924,12 +927,12 @@ export const GameView: React.FC<GameViewProps> = ({
                             {ans.isCorrect ? (
                               <>
                                 <Check className="h-3.5 w-3.5" />
-                                <span>Bien</span>
+                                <span>{t.correctBtn}</span>
                               </>
                             ) : (
                               <>
                                 <X className="h-3.5 w-3.5" />
-                                <span>Mal</span>
+                                <span>{t.wrongBtn}</span>
                               </>
                             )}
                           </button>
@@ -965,13 +968,13 @@ export const GameView: React.FC<GameViewProps> = ({
                 <Trophy className="h-7 w-7 text-amber-300" />
               </div>
               <h2 className="text-3xl font-black tracking-tight text-white">
-                ¡BINGO!
+                {t.bingoTitle}
               </h2>
               <p className="mt-1 text-base font-bold text-amber-300">
-                {winners.map((w) => w.name).join(' y ')}
+                {winners.map((w) => w.name).join(` ${t.andWord} `)}
               </p>
               <p className="mt-1 text-xs text-white/45">
-                Línea completada en {round?.roundNumber ?? 1} rondas
+                {t.completedInRounds(round?.roundNumber ?? 1)}
               </p>
             </section>
 
@@ -997,7 +1000,7 @@ export const GameView: React.FC<GameViewProps> = ({
                       <span className="text-lg leading-none">{award.emoji}</span>
                       <div>
                         <div className="text-xs font-bold text-white">
-                          {award.title}
+                          {awardTitleFor(award.id, award.title)}
                         </div>
                         <div className="text-[11px] text-white/50">
                           {award.playerName}
@@ -1023,7 +1026,6 @@ export const GameView: React.FC<GameViewProps> = ({
                       #{idx + 1}
                     </span>
                     <span
-                      title={p.connected ? 'En línea' : 'Desconectado'}
                       className={`h-2 w-2 rounded-full shrink-0 ${
                         p.connected ? 'bg-emerald-400' : 'bg-rose-500'
                       }`}
@@ -1031,7 +1033,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     <span>{p.name}</span>
                   </div>
                   <span className="text-xs text-white/50">
-                    {p.markedCount} casillas · {p.correctCount} aciertos
+                    {t.tilesAndHits(p.markedCount, p.correctCount)}
                   </span>
                 </div>
               ))}
@@ -1065,15 +1067,15 @@ export const GameView: React.FC<GameViewProps> = ({
                   <Dices className="h-5 w-5" />
                   <span>
                     {pendingMarkersCount > 0 && markRemainingSec > 0
-                      ? `Siguiente ronda (${pendingMarkersCount} marcando · ${markRemainingSec}s)`
-                      : 'Siguiente ronda'}
+                      ? t.nextRoundWaiting(pendingMarkersCount, markRemainingSec)
+                      : t.nextRound}
                   </span>
                 </button>
               ) : (
                 <div className="rounded-2xl bg-white/[0.05] py-3 text-center text-xs font-medium text-white/60">
                   {me.canMarkThisRound
-                    ? 'Elige una casilla iluminada de tu cartón'
-                    : 'Esperando a la siguiente ronda…'}
+                    ? t.pickGlowingTile
+                    : t.waitingNextRound}
                 </div>
               )
             ) : me.isHost ? (
@@ -1083,11 +1085,11 @@ export const GameView: React.FC<GameViewProps> = ({
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-base font-bold text-slate-950 active:scale-[0.98] transition"
               >
                 <RotateCcw className="h-4 w-4" />
-                <span>Jugar otra partida</span>
+                <span>{t.playAgain}</span>
               </button>
             ) : (
               <div className="rounded-2xl bg-white/[0.05] py-3 text-center text-xs font-medium text-white/60">
-                Esperando nueva partida…
+                {t.waitingNewGame}
               </div>
             )}
           </div>

@@ -1,0 +1,1220 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import type { CategoryId, PackId } from '@bingo-musical/shared';
+
+export type LangCode = 'es' | 'en' | 'fr' | 'de' | 'it' | 'pt';
+
+export interface LangOption {
+  code: LangCode;
+  label: string;
+  short: string;
+}
+
+export const LANGUAGES: LangOption[] = [
+  { code: 'es', label: 'Español', short: 'ES' },
+  { code: 'en', label: 'English', short: 'EN' },
+  { code: 'fr', label: 'Français', short: 'FR' },
+  { code: 'de', label: 'Deutsch', short: 'DE' },
+  { code: 'it', label: 'Italiano', short: 'IT' },
+  { code: 'pt', label: 'Português', short: 'PT' },
+];
+
+const LANG_STORAGE_KEY = 'bm_lang';
+
+interface CategoryStrings {
+  label: string;
+  shortLabel: string;
+  prompt: string;
+}
+
+export interface TranslationBundle {
+  appName: string;
+  tagline: string;
+  languageLabel: string;
+  // Home
+  roomLabel: string;
+  fromHost: (host: string) => string;
+  playerSingular: string;
+  playerPlural: string;
+  inProgress: string;
+  roomInactive: string;
+  yourNickname: string;
+  nicknamePlaceholder: string;
+  createRoom: string;
+  creating: string;
+  joinWithCode: string;
+  roomCodeLabel: string;
+  newRoomCodeLabel: string;
+  enterRoom: string;
+  entering: string;
+  createOwnRoom: string;
+  back: string;
+  howToPlay: string;
+  // Header & Audio
+  mute: string;
+  unmute: string;
+  muteTooltip: string;
+  unmuteTooltip: string;
+  hostMenu: string;
+  qrCode: string;
+  invite: string;
+  inviteTooltip: string;
+  copied: string;
+  leaveRoom: string;
+  // Lobby
+  roomCode: string;
+  playersCount: (n: number) => string;
+  youAreHost: string;
+  waitingStart: string;
+  music: string;
+  tracksCount: (n: number) => string;
+  change: string;
+  done: string;
+  difficulty: string;
+  expert: string;
+  easy: string;
+  expertTip: string;
+  easyTip: string;
+  options: string;
+  roomMode: string;
+  online: string;
+  onlineSub: string;
+  onlineTip: string;
+  salonMode: string;
+  salonShort: string;
+  salonSub: string;
+  salonTip: string;
+  roomChat: string;
+  chatOn: string;
+  chatOff: string;
+  chatOnTip: string;
+  chatOffTip: string;
+  noChatShort: string;
+  winGoal: string;
+  oneLine: string;
+  twoLines: string;
+  fullCard: string;
+  oneLineTip: string;
+  twoLinesTip: string;
+  fullCardTip: string;
+  eraTitle: string;
+  allEras: string;
+  before2000Short: string;
+  modern2000Short: string;
+  allErasTip: string;
+  before2000Tip: string;
+  modern2000Tip: string;
+  roundTime: string;
+  roundTimeTip: (sec: number) => string;
+  myCard: string;
+  hideCard: string;
+  myCardTip: string;
+  howToPlayTip: string;
+  startGame: string;
+  waitingHostStart: string;
+  // Game
+  roundNum: (n: number) => string;
+  tapToEnableAudio: string;
+  spinningWheel: string;
+  roundCategory: string;
+  audioUnavailable: string;
+  mutedHint: string;
+  titlePlaceholder: string;
+  artistPlaceholder: string;
+  confirmAnswer: string;
+  updateAnswer: string;
+  confirmVal: (val: string) => string;
+  updateVal: (val: string) => string;
+  before2000Btn: string;
+  after2000Btn: string;
+  savedAnswer: (val: string) => string;
+  answeredCount: (a: number, total: number) => string;
+  skip: string;
+  skipTip: string;
+  youGotIt: string;
+  wrongAnswer: string;
+  noAnswer: string;
+  pickTile: (cat: string) => string;
+  tileMarked: string;
+  markTimeUp: string;
+  yourAnswerWas: (val: string) => string;
+  noAnswerInTime: string;
+  replayAudio: string;
+  tabMyCard: (best: number) => string;
+  tabAnswers: (n: number) => string;
+  tapTilePrompt: (cat: string) => string;
+  tileMarkedThisRound: string;
+  hostOverrideHint: string;
+  offline: string;
+  marking: string;
+  correctBtn: string;
+  wrongBtn: string;
+  noAnswerShort: string;
+  nextRound: string;
+  nextRoundWaiting: (n: number, sec: number) => string;
+  pickGlowingTile: string;
+  waitingNextRound: string;
+  bingoTitle: string;
+  completedInRounds: (n: number) => string;
+  playAgain: string;
+  waitingNewGame: string;
+  tilesAndHits: (tiles: number, hits: number) => string;
+  andWord: string;
+  // Awards
+  awardFastest: string;
+  awardAccuracy: string;
+  awardStreak: string;
+  // Chat
+  chatHeader: string;
+  chatEmpty: string;
+  chatPlaceholder: string;
+  sendMessage: string;
+  // Modals
+  close: string;
+  scanToJoin: string;
+  generatingQr: string;
+  shareLink: string;
+  linkCopied: string;
+  createdBy: string;
+  aboutDesc: string;
+  aboutTrigger: string;
+  gotIt: string;
+  rulesSteps: Array<{ title: string; desc: string }>;
+  rulesTipTitle: string;
+  rulesTipBody: string;
+  rulesSalonTitle: string;
+  rulesSalonBody: string;
+  hostChatVisible: string;
+  hostChatHidden: string;
+  enable: string;
+  disable: string;
+  noOtherPlayers: string;
+  handOver: string;
+  confirmBan: string;
+  no: string;
+  kickBanTooltip: string;
+  shareText: (code: string) => string;
+  copiedToast: string;
+  // Categories & Packs
+  categories: Record<CategoryId, CategoryStrings>;
+  packs: Record<PackId, string>;
+}
+
+const ES: TranslationBundle = {
+  appName: 'Bingo Musical',
+  tagline: 'Adivina canciones y completa una línea',
+  languageLabel: 'Idioma',
+  roomLabel: 'Sala',
+  fromHost: (host) => `De ${host}`,
+  playerSingular: 'jugador',
+  playerPlural: 'jugadores',
+  inProgress: 'En curso',
+  roomInactive: 'Esta sala ya no está activa. Introduce otro código abajo o crea una nueva.',
+  yourNickname: 'Tu apodo',
+  nicknamePlaceholder: 'Ej: Paco, Luna...',
+  createRoom: 'Crear sala',
+  creating: 'Creando...',
+  joinWithCode: 'Unirme con código',
+  roomCodeLabel: 'Código de sala',
+  newRoomCodeLabel: 'Nuevo código de sala',
+  enterRoom: 'Entrar a la sala',
+  entering: 'Entrando...',
+  createOwnRoom: 'Crear mi propia sala',
+  back: 'Volver',
+  howToPlay: 'Cómo se juega',
+  mute: 'Mutear',
+  unmute: 'Desmutear',
+  muteTooltip: 'Silenciar la música en este dispositivo',
+  unmuteTooltip: 'Activar el sonido en este dispositivo',
+  hostMenu: 'Menú de anfitrión',
+  qrCode: 'Código QR',
+  invite: 'Invitar',
+  inviteTooltip: 'Compartir o copiar el enlace de invitación',
+  copied: 'Copiado',
+  leaveRoom: 'Salir de la sala',
+  roomCode: 'Código de sala',
+  playersCount: (n) => `Jugadores (${n})`,
+  youAreHost: 'Eres el anfitrión',
+  waitingStart: 'Esperando inicio',
+  music: 'Música',
+  tracksCount: (n) => `${n} temas`,
+  change: 'Cambiar',
+  done: 'Listo',
+  difficulty: 'Dificultad',
+  expert: 'Experto',
+  easy: 'Fácil',
+  expertTip: 'Título, Artista, Año exacto, Año ±3 y Década',
+  easyTip: 'Artista, ¿Antes del 2000?, Año ±4, Año ±2 y Década',
+  options: 'Opciones',
+  roomMode: 'Modo de sala',
+  online: 'Online',
+  onlineSub: 'Audio en todos + chat',
+  onlineTip: 'La música suena en todos los dispositivos y el chat está activo',
+  salonMode: 'Modo salón (todos juntos)',
+  salonShort: 'Modo salón',
+  salonSub: 'Solo tu audio · sin chat',
+  salonTip: 'La música suena solo en el dispositivo del anfitrión para evitar eco y oculta el chat',
+  roomChat: 'Chat de la sala',
+  chatOn: 'Chat activado',
+  chatOff: 'Chat desactivado',
+  chatOnTip: 'Los jugadores pueden enviarse mensajes en directo',
+  chatOffTip: 'Oculta el chat para dejar la pantalla más limpia',
+  noChatShort: 'Sin chat',
+  winGoal: 'Objetivo para ganar',
+  oneLine: '1 línea',
+  twoLines: '2 líneas',
+  fullCard: 'Cartón lleno',
+  oneLineTip: 'Gana quien complete 1 fila horizontal o 1 columna vertical',
+  twoLinesTip: 'Gana quien complete 2 filas o columnas (sin diagonales)',
+  fullCardTip: 'Partida larga: gana quien tache las 25 casillas',
+  eraTitle: 'Época musical',
+  allEras: 'Todas las épocas',
+  before2000Short: 'Antes 2000',
+  modern2000Short: '2000 – hoy',
+  allErasTip: 'Incluye canciones de todas las décadas',
+  before2000Tip: 'Solo canciones publicadas hasta 1999',
+  modern2000Tip: 'Solo canciones publicadas desde el año 2000 en adelante',
+  roundTime: 'Tiempo por ronda',
+  roundTimeTip: (sec) => `Cada ronda durará ${sec} segundos para responder`,
+  myCard: 'Mi cartón 5×5',
+  hideCard: 'Ocultar cartón',
+  myCardTip: 'Ver la distribución de categorías de tu cartón 5×5',
+  howToPlayTip: 'Leer un resumen rápido de las reglas del juego',
+  startGame: 'Empezar partida',
+  waitingHostStart: 'Esperando a que el anfitrión inicie la partida…',
+  roundNum: (n) => `Ronda ${n}`,
+  tapToEnableAudio: 'Toca para activar el audio',
+  spinningWheel: 'Girando la ruleta…',
+  roundCategory: 'Categoría de la ronda',
+  audioUnavailable: 'Audio no disponible para este clip.',
+  mutedHint: 'En silencio · pulsa "Desmutear" arriba para escuchar.',
+  titlePlaceholder: 'Título de la canción...',
+  artistPlaceholder: 'Artista o grupo...',
+  confirmAnswer: 'Confirmar respuesta',
+  updateAnswer: 'Actualizar respuesta',
+  confirmVal: (val) => `Confirmar ${val}`,
+  updateVal: (val) => `Actualizar a ${val}`,
+  before2000Btn: 'Antes del 2000',
+  after2000Btn: '2000 o después',
+  savedAnswer: (val) => `Guardada: ${val}`,
+  answeredCount: (a, total) => `${a}/${total} respondieron`,
+  skip: 'Saltar',
+  skipTip: 'Terminar el tiempo de esta ronda ahora y revelar la canción',
+  youGotIt: '¡ACERTASTE!',
+  wrongAnswer: 'FALLASTE',
+  noAnswer: 'SIN RESPUESTA',
+  pickTile: (cat) => `Elige una casilla ${cat}`,
+  tileMarked: 'Casilla tachada',
+  markTimeUp: 'Tiempo de marcar finalizado',
+  yourAnswerWas: (val) => `Tu respuesta: ${val}`,
+  noAnswerInTime: 'No enviaste respuesta a tiempo',
+  replayAudio: 'Volver a escuchar',
+  tabMyCard: (best) => `Mi cartón (${best}/5)`,
+  tabAnswers: (n) => `Respuestas (${n})`,
+  tapTilePrompt: (cat) => `Toca una casilla ${cat}`,
+  tileMarkedThisRound: '✓ Casilla tachada en esta ronda',
+  hostOverrideHint: 'Como anfitrión puedes tocar el estado de una respuesta para aprobarla o anularla.',
+  offline: 'Offline',
+  marking: 'Marcando…',
+  correctBtn: 'Bien',
+  wrongBtn: 'Mal',
+  noAnswerShort: 'Sin respuesta',
+  nextRound: 'Siguiente ronda',
+  nextRoundWaiting: (n, sec) => `Siguiente ronda (${n} marcando · ${sec}s)`,
+  pickGlowingTile: 'Elige una casilla iluminada de tu cartón',
+  waitingNextRound: 'Esperando a la siguiente ronda…',
+  bingoTitle: '¡BINGO!',
+  completedInRounds: (n) => `Completado en ${n} rondas`,
+  playAgain: 'Jugar otra partida',
+  waitingNewGame: 'Esperando nueva partida…',
+  tilesAndHits: (tiles, hits) => `${tiles} casillas · ${hits} aciertos`,
+  andWord: 'y',
+  awardFastest: 'El más rápido',
+  awardAccuracy: 'Mejor puntería',
+  awardStreak: 'Racha imparable',
+  chatHeader: 'Chat',
+  chatEmpty: 'Aún no hay mensajes…',
+  chatPlaceholder: 'Escribe un mensaje...',
+  sendMessage: 'Enviar mensaje',
+  close: 'Cerrar',
+  scanToJoin: 'Escanea para entrar',
+  generatingQr: 'Generando QR…',
+  shareLink: 'Compartir enlace',
+  linkCopied: 'Enlace copiado',
+  createdBy: 'Creado por',
+  aboutDesc: 'Juego de bingo musical multijugador para móviles con salas en tiempo real, cartones equilibrados 5×5 y packs temáticos.',
+  aboutTrigger: 'pacotato · Acerca de',
+  gotIt: '¡Entendido!',
+  rulesSteps: [
+    {
+      title: 'Gira la ruleta',
+      desc: 'Al empezar cada ronda, la ruleta elige una categoría de color (Título, Artista, Año, Década…).',
+    },
+    {
+      title: 'Escucha y responde',
+      desc: 'Suena un fragmento de canción. Escribe o gira las ruedas antes de que acabe el tiempo (si se agota, se envía lo que tengas en pantalla).',
+    },
+    {
+      title: 'Tacha tu cartón',
+      desc: 'Si aciertas, tienes 10 segundos para elegir y tachar una casilla de ese color en tu cartón 5×5.',
+    },
+    {
+      title: '¡Canta BINGO!',
+      desc: 'Gana quien complete primero el objetivo de la sala en fila horizontal o columna vertical (las diagonales no cuentan).',
+    },
+  ],
+  rulesTipTitle: 'Truco:',
+  rulesTipBody: 'No hace falta poner tildes ni escribirlo perfecto; también valen apellidos conocidos (ej. Bisbal).',
+  rulesSalonTitle: 'Modo salón:',
+  rulesSalonBody: 'Si estáis en la misma habitación, activa Modo salón para que suene solo en un móvil y evitar eco.',
+  hostChatVisible: 'Visible para todos',
+  hostChatHidden: 'Oculto',
+  enable: 'Activar',
+  disable: 'Desactivar',
+  noOtherPlayers: 'No hay otros jugadores en la sala todavía.',
+  handOver: 'Ceder',
+  confirmBan: 'Confirmar ban',
+  no: 'No',
+  kickBanTooltip: 'Expulsar y banear',
+  shareText: (code) => `¡Únete a mi partida de Bingo Musical! 🪩🎵 Sala: ${code}`,
+  copiedToast: 'Enlace copiado al portapapeles',
+  categories: {
+    title: { label: 'Título', shortLabel: 'TÍTULO', prompt: '¿Cuál es el título de la canción?' },
+    artist: { label: 'Artista / Grupo', shortLabel: 'ARTISTA', prompt: '¿Quién canta o toca esta canción?' },
+    exact_year: { label: 'Año exacto', shortLabel: 'AÑO', prompt: '¿En qué año exacto salió?' },
+    year_pm3: { label: 'Año (±3)', shortLabel: '±3 AÑOS', prompt: '¿En qué año salió? (Margen ±3 años)' },
+    decade: { label: 'Década', shortLabel: 'DÉCADA', prompt: '¿De qué década es esta canción?' },
+    before_2000: { label: '¿Antes del 2000?', shortLabel: '<2000?', prompt: '¿Salió antes del año 2000 o a partir del 2000?' },
+    year_pm4: { label: 'Año (±4)', shortLabel: '±4 AÑOS', prompt: '¿En qué año salió? (Margen ±4 años)' },
+    year_pm2: { label: 'Año (±2)', shortLabel: '±2 AÑOS', prompt: '¿En qué año salió? (Margen ±2 años)' },
+  },
+  packs: {
+    international: 'Hits Globales',
+    spanish: 'En Español',
+    fiesta: 'Fiesta & Verbena',
+    retro80s90s: 'Puro 80s & 90s',
+    rock: 'Rock & Himnos',
+    disney: 'Disney & Infancia',
+    anime: 'Anime & Openings',
+    videogames: 'Videojuegos',
+    movies: 'Cine & Series',
+  },
+};
+
+const EN: TranslationBundle = {
+  appName: 'Bingo Musical',
+  tagline: 'Guess the song and complete a line',
+  languageLabel: 'Language',
+  roomLabel: 'Room',
+  fromHost: (host) => `Hosted by ${host}`,
+  playerSingular: 'player',
+  playerPlural: 'players',
+  inProgress: 'In progress',
+  roomInactive: 'This room is no longer active. Enter another code below or create a new one.',
+  yourNickname: 'Your nickname',
+  nicknamePlaceholder: 'e.g. Alex, Luna...',
+  createRoom: 'Create room',
+  creating: 'Creating...',
+  joinWithCode: 'Join with code',
+  roomCodeLabel: 'Room code',
+  newRoomCodeLabel: 'New room code',
+  enterRoom: 'Join room',
+  entering: 'Joining...',
+  createOwnRoom: 'Create my own room',
+  back: 'Back',
+  howToPlay: 'How to play',
+  mute: 'Mute',
+  unmute: 'Unmute',
+  muteTooltip: 'Mute music on this device',
+  unmuteTooltip: 'Unmute music on this device',
+  hostMenu: 'Host menu',
+  qrCode: 'QR Code',
+  invite: 'Invite',
+  inviteTooltip: 'Share or copy invite link',
+  copied: 'Copied',
+  leaveRoom: 'Leave room',
+  roomCode: 'Room code',
+  playersCount: (n) => `Players (${n})`,
+  youAreHost: 'You are the host',
+  waitingStart: 'Waiting to start',
+  music: 'Music',
+  tracksCount: (n) => `${n} tracks`,
+  change: 'Change',
+  done: 'Done',
+  difficulty: 'Difficulty',
+  expert: 'Expert',
+  easy: 'Easy',
+  expertTip: 'Title, Artist, Exact year, ±3 years & Decade',
+  easyTip: 'Artist, Before 2000?, ±4 years, ±2 years & Decade',
+  options: 'Options',
+  roomMode: 'Room mode',
+  online: 'Online',
+  onlineSub: 'Audio on all devices + chat',
+  onlineTip: 'Music plays on every device and live chat is enabled',
+  salonMode: 'Living room (together)',
+  salonShort: 'Living room',
+  salonSub: 'Host audio only · no chat',
+  salonTip: 'Music plays only on the host device to avoid echo and hides chat',
+  roomChat: 'Room chat',
+  chatOn: 'Chat enabled',
+  chatOff: 'Chat disabled',
+  chatOnTip: 'Players can send live text messages',
+  chatOffTip: 'Hides chat for a cleaner screen',
+  noChatShort: 'No chat',
+  winGoal: 'Win condition',
+  oneLine: '1 line',
+  twoLines: '2 lines',
+  fullCard: 'Full card',
+  oneLineTip: 'First to complete 1 horizontal row or 1 vertical column wins',
+  twoLinesTip: 'First to complete 2 rows or columns (no diagonals) wins',
+  fullCardTip: 'Long game: mark all 25 squares to win',
+  eraTitle: 'Music era',
+  allEras: 'All eras',
+  before2000Short: 'Pre-2000',
+  modern2000Short: '2000 – now',
+  allErasTip: 'Includes songs from every decade',
+  before2000Tip: 'Only songs released up to 1999',
+  modern2000Tip: 'Only songs released from 2000 onwards',
+  roundTime: 'Round timer',
+  roundTimeTip: (sec) => `Players get ${sec} seconds per round to answer`,
+  myCard: 'My 5×5 card',
+  hideCard: 'Hide card',
+  myCardTip: 'Preview your 5×5 bingo board',
+  howToPlayTip: 'Read a quick summary of the rules',
+  startGame: 'Start game',
+  waitingHostStart: 'Waiting for the host to start…',
+  roundNum: (n) => `Round ${n}`,
+  tapToEnableAudio: 'Tap to enable audio',
+  spinningWheel: 'Spinning the wheel…',
+  roundCategory: 'Round category',
+  audioUnavailable: 'Audio preview unavailable for this track.',
+  mutedHint: 'Muted · tap "Unmute" above to listen.',
+  titlePlaceholder: 'Song title...',
+  artistPlaceholder: 'Artist or band...',
+  confirmAnswer: 'Confirm answer',
+  updateAnswer: 'Update answer',
+  confirmVal: (val) => `Confirm ${val}`,
+  updateVal: (val) => `Update to ${val}`,
+  before2000Btn: 'Before 2000',
+  after2000Btn: '2000 or later',
+  savedAnswer: (val) => `Saved: ${val}`,
+  answeredCount: (a, total) => `${a}/${total} answered`,
+  skip: 'Skip',
+  skipTip: 'End the timer now and reveal the song',
+  youGotIt: 'CORRECT!',
+  wrongAnswer: 'WRONG',
+  noAnswer: 'NO ANSWER',
+  pickTile: (cat) => `Pick a ${cat} tile`,
+  tileMarked: 'Tile marked',
+  markTimeUp: 'Marking time ended',
+  yourAnswerWas: (val) => `Your answer: ${val}`,
+  noAnswerInTime: 'No answer submitted in time',
+  replayAudio: 'Replay clip',
+  tabMyCard: (best) => `My card (${best}/5)`,
+  tabAnswers: (n) => `Answers (${n})`,
+  tapTilePrompt: (cat) => `Tap a ${cat} tile`,
+  tileMarkedThisRound: '✓ Tile marked this round',
+  hostOverrideHint: 'As host, tap any player’s status to approve or reject borderline answers.',
+  offline: 'Offline',
+  marking: 'Picking…',
+  correctBtn: 'Right',
+  wrongBtn: 'Wrong',
+  noAnswerShort: 'No answer',
+  nextRound: 'Next round',
+  nextRoundWaiting: (n, sec) => `Next round (${n} picking · ${sec}s)`,
+  pickGlowingTile: 'Tap a glowing tile on your card',
+  waitingNextRound: 'Waiting for the next round…',
+  bingoTitle: 'BINGO!',
+  completedInRounds: (n) => `Finished in ${n} rounds`,
+  playAgain: 'Play again',
+  waitingNewGame: 'Waiting for a new game…',
+  tilesAndHits: (tiles, hits) => `${tiles} tiles · ${hits} correct`,
+  andWord: 'and',
+  awardFastest: 'Fastest player',
+  awardAccuracy: 'Best accuracy',
+  awardStreak: 'Unstoppable streak',
+  chatHeader: 'Chat',
+  chatEmpty: 'No messages yet…',
+  chatPlaceholder: 'Write a message...',
+  sendMessage: 'Send message',
+  close: 'Close',
+  scanToJoin: 'Scan to join',
+  generatingQr: 'Generating QR…',
+  shareLink: 'Share link',
+  linkCopied: 'Link copied',
+  createdBy: 'Created by',
+  aboutDesc: 'Multiplayer mobile music bingo with real-time rooms, balanced 5×5 cards, and themed packs.',
+  aboutTrigger: 'pacotato · About',
+  gotIt: 'Got it!',
+  rulesSteps: [
+    {
+      title: 'Spin the wheel',
+      desc: 'Each round, the wheel picks a colored category (Title, Artist, Year, Decade…).',
+    },
+    {
+      title: 'Listen and answer',
+      desc: 'A song clip plays. Type or scroll the wheels before time runs out (auto-submits at 0s).',
+    },
+    {
+      title: 'Mark your card',
+      desc: 'If you’re right, you have 10 seconds to pick and cross off a matching-color square on your 5×5 board.',
+    },
+    {
+      title: 'Call BINGO!',
+      desc: 'First player to complete the room’s goal in horizontal rows or vertical columns wins (no diagonals).',
+    },
+  ],
+  rulesTipTitle: 'Tip:',
+  rulesTipBody: 'Small typos and accents are forgiven, and recognizable solo surnames also count.',
+  rulesSalonTitle: 'Living room mode:',
+  rulesSalonBody: 'Playing in the same room? Turn on Living room mode so music plays only on one device without echo.',
+  hostChatVisible: 'Visible to everyone',
+  hostChatHidden: 'Hidden',
+  enable: 'Enable',
+  disable: 'Disable',
+  noOtherPlayers: 'No other players in the room yet.',
+  handOver: 'Make host',
+  confirmBan: 'Confirm ban',
+  no: 'No',
+  kickBanTooltip: 'Kick & ban',
+  shareText: (code) => `Join my Bingo Musical game! 🪩🎵 Room: ${code}`,
+  copiedToast: 'Link copied to clipboard',
+  categories: {
+    title: { label: 'Title', shortLabel: 'TITLE', prompt: 'What is the song title?' },
+    artist: { label: 'Artist / Band', shortLabel: 'ARTIST', prompt: 'Who sings or performs this song?' },
+    exact_year: { label: 'Exact year', shortLabel: 'YEAR', prompt: 'What exact year was it released?' },
+    year_pm3: { label: 'Year (±3)', shortLabel: '±3 YRS', prompt: 'What year was it released? (±3 years)' },
+    decade: { label: 'Decade', shortLabel: 'DECADE', prompt: 'Which decade is this song from?' },
+    before_2000: { label: 'Before 2000?', shortLabel: '<2000?', prompt: 'Released before 2000 or from 2000 onwards?' },
+    year_pm4: { label: 'Year (±4)', shortLabel: '±4 YRS', prompt: 'What year was it released? (±4 years)' },
+    year_pm2: { label: 'Year (±2)', shortLabel: '±2 YRS', prompt: 'What year was it released? (±2 years)' },
+  },
+  packs: {
+    international: 'Global Hits',
+    spanish: 'Spanish Hits',
+    fiesta: 'Party & Fiesta',
+    retro80s90s: 'Pure 80s & 90s',
+    rock: 'Rock Anthems',
+    disney: 'Disney & Kids',
+    anime: 'Anime & Openings',
+    videogames: 'Video Games',
+    movies: 'Movies & TV',
+  },
+};
+
+const FR: TranslationBundle = {
+  ...EN,
+  tagline: 'Devinez la chanson et complétez une ligne',
+  languageLabel: 'Langue',
+  roomLabel: 'Salon',
+  fromHost: (host) => `Par ${host}`,
+  playerSingular: 'joueur',
+  playerPlural: 'joueurs',
+  inProgress: 'En cours',
+  roomInactive: 'Ce salon n’est plus actif. Entrez un autre code ou créez-en un nouveau.',
+  yourNickname: 'Votre pseudo',
+  nicknamePlaceholder: 'Ex : Léo, Luna...',
+  createRoom: 'Créer un salon',
+  creating: 'Création...',
+  joinWithCode: 'Rejoindre avec un code',
+  roomCodeLabel: 'Code du salon',
+  newRoomCodeLabel: 'Nouveau code',
+  enterRoom: 'Rejoindre',
+  entering: 'Connexion...',
+  createOwnRoom: 'Créer mon propre salon',
+  back: 'Retour',
+  howToPlay: 'Règles du jeu',
+  mute: 'Couper',
+  unmute: 'Activer',
+  muteTooltip: 'Couper la musique sur cet appareil',
+  unmuteTooltip: 'Activer le son sur cet appareil',
+  hostMenu: 'Menu de l’hôte',
+  qrCode: 'Code QR',
+  invite: 'Inviter',
+  inviteTooltip: 'Partager ou copier le lien d’invitation',
+  copied: 'Copié',
+  leaveRoom: 'Quitter le salon',
+  roomCode: 'Code du salon',
+  playersCount: (n) => `Joueurs (${n})`,
+  youAreHost: 'Vous êtes l’hôte',
+  waitingStart: 'En attente',
+  music: 'Musique',
+  tracksCount: (n) => `${n} titres`,
+  change: 'Changer',
+  done: 'OK',
+  difficulty: 'Difficulté',
+  expert: 'Expert',
+  easy: 'Facile',
+  options: 'Options',
+  roomMode: 'Mode du salon',
+  online: 'En ligne',
+  onlineSub: 'Audio partout + chat',
+  salonMode: 'Mode salon (tous ensemble)',
+  salonShort: 'Mode salon',
+  salonSub: 'Audio hôte seul · sans chat',
+  roomChat: 'Chat du salon',
+  chatOn: 'Chat activé',
+  chatOff: 'Chat désactivé',
+  noChatShort: 'Sans chat',
+  winGoal: 'Objectif',
+  oneLine: '1 ligne',
+  twoLines: '2 lignes',
+  fullCard: 'Carton plein',
+  eraTitle: 'Époque',
+  allEras: 'Toutes les époques',
+  before2000Short: 'Avant 2000',
+  modern2000Short: '2000 – auj.',
+  roundTime: 'Durée par manche',
+  myCard: 'Ma grille 5×5',
+  hideCard: 'Masquer grille',
+  startGame: 'Lancer la partie',
+  waitingHostStart: 'En attente de l’hôte…',
+  roundNum: (n) => `Manche ${n}`,
+  tapToEnableAudio: 'Appuyez pour activer le son',
+  spinningWheel: 'La roue tourne…',
+  roundCategory: 'Catégorie de la manche',
+  titlePlaceholder: 'Titre de la chanson...',
+  artistPlaceholder: 'Artiste ou groupe...',
+  confirmAnswer: 'Valider',
+  updateAnswer: 'Mettre à jour',
+  confirmVal: (val) => `Valider ${val}`,
+  updateVal: (val) => `Mettre à jour (${val})`,
+  before2000Btn: 'Avant 2000',
+  after2000Btn: '2000 ou après',
+  savedAnswer: (val) => `Envoyée : ${val}`,
+  answeredCount: (a, total) => `${a}/${total} ont répondu`,
+  skip: 'Passer',
+  youGotIt: 'BIEN JOUÉ !',
+  wrongAnswer: 'RATÉ',
+  noAnswer: 'SANS RÉPONSE',
+  pickTile: (cat) => `Cochez une case ${cat}`,
+  tileMarked: 'Case cochée',
+  markTimeUp: 'Temps écoulé',
+  yourAnswerWas: (val) => `Votre réponse : ${val}`,
+  noAnswerInTime: 'Aucune réponse envoyée à temps',
+  tabMyCard: (best) => `Ma grille (${best}/5)`,
+  tabAnswers: (n) => `Réponses (${n})`,
+  tapTilePrompt: (cat) => `Touchez une case ${cat}`,
+  tileMarkedThisRound: '✓ Case cochée cette manche',
+  correctBtn: 'Bon',
+  wrongBtn: 'Faux',
+  noAnswerShort: 'Sans réponse',
+  nextRound: 'Manche suivante',
+  nextRoundWaiting: (n, sec) => `Manche suivante (${n} en cours · ${sec}s)`,
+  pickGlowingTile: 'Touchez une case illuminée',
+  waitingNextRound: 'En attente de la manche suivante…',
+  bingoTitle: 'BINGO !',
+  completedInRounds: (n) => `Terminé en ${n} manches`,
+  playAgain: 'Rejouer',
+  waitingNewGame: 'En attente d’une nouvelle partie…',
+  tilesAndHits: (tiles, hits) => `${tiles} cases · ${hits} bonnes`,
+  andWord: 'et',
+  awardFastest: 'Le plus rapide',
+  awardAccuracy: 'Meilleure précision',
+  awardStreak: 'Série imparable',
+  chatEmpty: 'Aucun message…',
+  chatPlaceholder: 'Écrire un message...',
+  close: 'Fermer',
+  scanToJoin: 'Scannez pour rejoindre',
+  shareLink: 'Partager le lien',
+  linkCopied: 'Lien copié',
+  createdBy: 'Créé par',
+  aboutTrigger: 'pacotato · À propos',
+  gotIt: 'Compris !',
+  enable: 'Activer',
+  disable: 'Désactiver',
+  handOver: 'Nommer hôte',
+  confirmBan: 'Confirmer ban',
+  no: 'Non',
+  categories: {
+    title: { label: 'Titre', shortLabel: 'TITRE', prompt: 'Quel est le titre de la chanson ?' },
+    artist: { label: 'Artiste / Groupe', shortLabel: 'ARTISTE', prompt: 'Qui chante ou joue ce morceau ?' },
+    exact_year: { label: 'Année exacte', shortLabel: 'ANNÉE', prompt: 'En quelle année exacte est-elle sortie ?' },
+    year_pm3: { label: 'Année (±3)', shortLabel: '±3 ANS', prompt: 'En quelle année est-elle sortie ? (±3 ans)' },
+    decade: { label: 'Décennie', shortLabel: 'DÉCENNIE', prompt: 'De quelle décennie date cette chanson ?' },
+    before_2000: { label: 'Avant 2000 ?', shortLabel: '<2000 ?', prompt: 'Sortie avant 2000 ou à partir de 2000 ?' },
+    year_pm4: { label: 'Année (±4)', shortLabel: '±4 ANS', prompt: 'En quelle année est-elle sortie ? (±4 ans)' },
+    year_pm2: { label: 'Année (±2)', shortLabel: '±2 ANS', prompt: 'En quelle année est-elle sortie ? (±2 ans)' },
+  },
+  packs: {
+    international: 'Hits Mondiaux',
+    spanish: 'Hits Espagnols',
+    fiesta: 'Fête & Fiesta',
+    retro80s90s: 'Pur 80s & 90s',
+    rock: 'Rock & Hymnes',
+    disney: 'Disney & Enfance',
+    anime: 'Anime & Openings',
+    videogames: 'Jeux Vidéo',
+    movies: 'Ciné & Séries',
+  },
+};
+
+const DE: TranslationBundle = {
+  ...EN,
+  tagline: 'Errate den Song und vervollständige eine Reihe',
+  languageLabel: 'Sprache',
+  roomLabel: 'Raum',
+  fromHost: (host) => `Von ${host}`,
+  playerSingular: 'Spieler',
+  playerPlural: 'Spieler',
+  inProgress: 'Läuft',
+  roomInactive: 'Dieser Raum ist nicht mehr aktiv. Gib unten einen anderen Code ein.',
+  yourNickname: 'Dein Spitzname',
+  createRoom: 'Raum erstellen',
+  creating: 'Erstelle...',
+  joinWithCode: 'Mit Code beitreten',
+  roomCodeLabel: 'Raumcode',
+  newRoomCodeLabel: 'Neuer Raumcode',
+  enterRoom: 'Beitreten',
+  entering: 'Beitreten...',
+  createOwnRoom: 'Eigenen Raum erstellen',
+  back: 'Zurück',
+  howToPlay: 'Spielregeln',
+  mute: 'Stumm',
+  unmute: 'Ton an',
+  hostMenu: 'Host-Menü',
+  invite: 'Einladen',
+  copied: 'Kopiert',
+  leaveRoom: 'Raum verlassen',
+  roomCode: 'Raumcode',
+  playersCount: (n) => `Spieler (${n})`,
+  youAreHost: 'Du bist Host',
+  waitingStart: 'Warten auf Start',
+  music: 'Musik',
+  tracksCount: (n) => `${n} Songs`,
+  change: 'Ändern',
+  done: 'Fertig',
+  difficulty: 'Schwierigkeit',
+  expert: 'Experte',
+  easy: 'Einfach',
+  options: 'Optionen',
+  roomMode: 'Raummodus',
+  online: 'Online',
+  salonMode: 'Wohnzimmer (zusammen)',
+  salonShort: 'Wohnzimmer',
+  roomChat: 'Raum-Chat',
+  chatOn: 'Chat an',
+  chatOff: 'Chat aus',
+  noChatShort: 'Kein Chat',
+  winGoal: 'Gewinnziel',
+  oneLine: '1 Reihe',
+  twoLines: '2 Reihen',
+  fullCard: 'Volle Karte',
+  eraTitle: 'Musikepoche',
+  allEras: 'Alle Epochen',
+  before2000Short: 'Vor 2000',
+  modern2000Short: '2000 – heute',
+  roundTime: 'Zeit pro Runde',
+  myCard: 'Meine 5×5-Karte',
+  hideCard: 'Karte ausblenden',
+  startGame: 'Spiel starten',
+  waitingHostStart: 'Warte auf den Host…',
+  roundNum: (n) => `Runde ${n}`,
+  tapToEnableAudio: 'Tippen für Ton',
+  spinningWheel: 'Glücksrad dreht sich…',
+  roundCategory: 'Kategorie der Runde',
+  titlePlaceholder: 'Songtitel...',
+  artistPlaceholder: 'Künstler oder Band...',
+  confirmAnswer: 'Bestätigen',
+  updateAnswer: 'Aktualisieren',
+  confirmVal: (val) => `${val} bestätigen`,
+  updateVal: (val) => `Auf ${val} ändern`,
+  before2000Btn: 'Vor 2000',
+  after2000Btn: 'Ab 2000',
+  savedAnswer: (val) => `Gespeichert: ${val}`,
+  answeredCount: (a, total) => `${a}/${total} geantwortet`,
+  skip: 'Überspringen',
+  youGotIt: 'RICHTIG!',
+  wrongAnswer: 'FALSCH',
+  noAnswer: 'KEINE ANTWORT',
+  pickTile: (cat) => `Wähle ein ${cat}-Feld`,
+  tileMarked: 'Feld markiert',
+  markTimeUp: 'Zeit abgelaufen',
+  tabMyCard: (best) => `Meine Karte (${best}/5)`,
+  tabAnswers: (n) => `Antworten (${n})`,
+  tapTilePrompt: (cat) => `Tippe auf ein ${cat}-Feld`,
+  correctBtn: 'Richtig',
+  wrongBtn: 'Falsch',
+  noAnswerShort: 'Keine Antwort',
+  nextRound: 'Nächste Runde',
+  nextRoundWaiting: (n, sec) => `Nächste Runde (${n} wählen · ${sec}s)`,
+  pickGlowingTile: 'Tippe auf ein leuchtendes Feld',
+  waitingNextRound: 'Warte auf die nächste Runde…',
+  bingoTitle: 'BINGO!',
+  completedInRounds: (n) => `In ${n} Runden gewonnen`,
+  playAgain: 'Nochmal spielen',
+  waitingNewGame: 'Warte auf ein neues Spiel…',
+  tilesAndHits: (tiles, hits) => `${tiles} Felder · ${hits} Treffer`,
+  andWord: 'und',
+  awardFastest: 'Am schnellsten',
+  awardAccuracy: 'Beste Trefferquote',
+  awardStreak: 'Längste Serie',
+  chatEmpty: 'Noch keine Nachrichten…',
+  chatPlaceholder: 'Nachricht schreiben...',
+  close: 'Schließen',
+  scanToJoin: 'Scannen zum Beitreten',
+  shareLink: 'Link teilen',
+  linkCopied: 'Link kopiert',
+  createdBy: 'Erstellt von',
+  aboutTrigger: 'pacotato · Info',
+  gotIt: 'Verstanden!',
+  enable: 'Aktivieren',
+  disable: 'Deaktivieren',
+  handOver: 'Host geben',
+  confirmBan: 'Ban bestätigen',
+  no: 'Nein',
+  categories: {
+    title: { label: 'Titel', shortLabel: 'TITEL', prompt: 'Wie heißt der Song?' },
+    artist: { label: 'Künstler / Band', shortLabel: 'KÜNSTLER', prompt: 'Wer singt oder spielt diesen Song?' },
+    exact_year: { label: 'Genaues Jahr', shortLabel: 'JAHR', prompt: 'In welchem genauen Jahr erschien er?' },
+    year_pm3: { label: 'Jahr (±3)', shortLabel: '±3 J.', prompt: 'In welchem Jahr erschien er? (±3 Jahre)' },
+    decade: { label: 'Jahrzehnt', shortLabel: 'DEKADE', prompt: 'Aus welchem Jahrzehnt stammt der Song?' },
+    before_2000: { label: 'Vor 2000?', shortLabel: '<2000?', prompt: 'Vor 2000 oder ab 2000 erschienen?' },
+    year_pm4: { label: 'Jahr (±4)', shortLabel: '±4 J.', prompt: 'In welchem Jahr erschien er? (±4 Jahre)' },
+    year_pm2: { label: 'Jahr (±2)', shortLabel: '±2 J.', prompt: 'In welchem Jahr erschien er? (±2 Jahre)' },
+  },
+  packs: {
+    international: 'Welt-Hits',
+    spanish: 'Spanische Hits',
+    fiesta: 'Party & Fiesta',
+    retro80s90s: '80er & 90er Pur',
+    rock: 'Rock-Hymnen',
+    disney: 'Disney & Kinder',
+    anime: 'Anime & Openings',
+    videogames: 'Videospiele',
+    movies: 'Film & Serie',
+  },
+};
+
+const IT: TranslationBundle = {
+  ...EN,
+  tagline: 'Indovina la canzone e completa una linea',
+  languageLabel: 'Lingua',
+  roomLabel: 'Stanza',
+  fromHost: (host) => `Di ${host}`,
+  playerSingular: 'giocatore',
+  playerPlural: 'giocatori',
+  inProgress: 'In corso',
+  roomInactive: 'Questa stanza non è più attiva. Inserisci un altro codice qui sotto.',
+  yourNickname: 'Il tuo soprannome',
+  createRoom: 'Crea stanza',
+  creating: 'Creazione...',
+  joinWithCode: 'Unisciti con codice',
+  roomCodeLabel: 'Codice stanza',
+  newRoomCodeLabel: 'Nuovo codice stanza',
+  enterRoom: 'Entra',
+  entering: 'Accesso...',
+  createOwnRoom: 'Crea la mia stanza',
+  back: 'Indietro',
+  howToPlay: 'Come si gioca',
+  mute: 'Muta',
+  unmute: 'Audio on',
+  hostMenu: 'Menu host',
+  invite: 'Invita',
+  copied: 'Copiato',
+  leaveRoom: 'Esci dalla stanza',
+  roomCode: 'Codice stanza',
+  playersCount: (n) => `Giocatori (${n})`,
+  youAreHost: 'Sei l’host',
+  waitingStart: 'In attesa',
+  music: 'Musica',
+  tracksCount: (n) => `${n} brani`,
+  change: 'Cambia',
+  done: 'Fatto',
+  difficulty: 'Difficoltà',
+  expert: 'Esperto',
+  easy: 'Facile',
+  options: 'Opzioni',
+  roomMode: 'Modalità stanza',
+  online: 'Online',
+  salonMode: 'Salotto (tutti insieme)',
+  salonShort: 'Salotto',
+  roomChat: 'Chat stanza',
+  chatOn: 'Chat attiva',
+  chatOff: 'Chat disattiva',
+  noChatShort: 'No chat',
+  winGoal: 'Obiettivo',
+  oneLine: '1 linea',
+  twoLines: '2 linee',
+  fullCard: 'Cartella piena',
+  eraTitle: 'Epoca musicale',
+  allEras: 'Tutte le epoche',
+  before2000Short: 'Prima 2000',
+  modern2000Short: '2000 – oggi',
+  roundTime: 'Tempo per round',
+  myCard: 'La mia cartella 5×5',
+  hideCard: 'Nascondi cartella',
+  startGame: 'Inizia partita',
+  waitingHostStart: 'In attesa che l’host inizi…',
+  roundNum: (n) => `Round ${n}`,
+  tapToEnableAudio: 'Tocca per attivare l’audio',
+  spinningWheel: 'La ruota gira…',
+  roundCategory: 'Categoria del round',
+  titlePlaceholder: 'Titolo della canzone...',
+  artistPlaceholder: 'Artista o band...',
+  confirmAnswer: 'Conferma',
+  updateAnswer: 'Aggiorna',
+  confirmVal: (val) => `Conferma ${val}`,
+  updateVal: (val) => `Aggiorna a ${val}`,
+  before2000Btn: 'Prima del 2000',
+  after2000Btn: '2000 o dopo',
+  savedAnswer: (val) => `Salvata: ${val}`,
+  answeredCount: (a, total) => `${a}/${total} hanno risposto`,
+  skip: 'Salta',
+  youGotIt: 'ESATTO!',
+  wrongAnswer: 'SBAGLIATO',
+  noAnswer: 'NESSUNA RISPOSTA',
+  pickTile: (cat) => `Scegli una casella ${cat}`,
+  tileMarked: 'Casella segnata',
+  markTimeUp: 'Tempo scaduto',
+  tabMyCard: (best) => `Cartella (${best}/5)`,
+  tabAnswers: (n) => `Risposte (${n})`,
+  tapTilePrompt: (cat) => `Tocca una casella ${cat}`,
+  correctBtn: 'Giusto',
+  wrongBtn: 'Errato',
+  noAnswerShort: 'Nessuna risposta',
+  nextRound: 'Prossimo round',
+  nextRoundWaiting: (n, sec) => `Prossimo round (${n} segnano · ${sec}s)`,
+  pickGlowingTile: 'Tocca una casella illuminata',
+  waitingNextRound: 'In attesa del prossimo round…',
+  bingoTitle: 'BINGO!',
+  completedInRounds: (n) => `Completato in ${n} round`,
+  playAgain: 'Gioca ancora',
+  waitingNewGame: 'In attesa di una nuova partita…',
+  tilesAndHits: (tiles, hits) => `${tiles} caselle · ${hits} esatte`,
+  andWord: 'e',
+  awardFastest: 'Più veloce',
+  awardAccuracy: 'Migliore precisione',
+  awardStreak: 'Serie imbattibile',
+  chatEmpty: 'Nessun messaggio…',
+  chatPlaceholder: 'Scrivi un messaggio...',
+  close: 'Chiudi',
+  scanToJoin: 'Scansiona per entrare',
+  shareLink: 'Condividi link',
+  linkCopied: 'Link copiato',
+  createdBy: 'Creato da',
+  aboutTrigger: 'pacotato · Info',
+  gotIt: 'Capito!',
+  enable: 'Attiva',
+  disable: 'Disattiva',
+  handOver: 'Passa host',
+  confirmBan: 'Conferma ban',
+  no: 'No',
+  categories: {
+    title: { label: 'Titolo', shortLabel: 'TITOLO', prompt: 'Qual è il titolo della canzone?' },
+    artist: { label: 'Artista / Band', shortLabel: 'ARTISTA', prompt: 'Chi canta o suona questa canzone?' },
+    exact_year: { label: 'Anno esatto', shortLabel: 'ANNO', prompt: 'In che anno esatto è uscita?' },
+    year_pm3: { label: 'Anno (±3)', shortLabel: '±3 ANNI', prompt: 'In che anno è uscita? (±3 anni)' },
+    decade: { label: 'Decennio', shortLabel: 'DECENNIO', prompt: 'Di quale decennio è questa canzone?' },
+    before_2000: { label: 'Prima del 2000?', shortLabel: '<2000?', prompt: 'Uscita prima del 2000 o dal 2000 in poi?' },
+    year_pm4: { label: 'Anno (±4)', shortLabel: '±4 ANNI', prompt: 'In che anno è uscita? (±4 anni)' },
+    year_pm2: { label: 'Anno (±2)', shortLabel: '±2 ANNI', prompt: 'In che anno è uscita? (±2 anni)' },
+  },
+  packs: {
+    international: 'Hit Globali',
+    spanish: 'Hit Spagnole',
+    fiesta: 'Festa & Fiesta',
+    retro80s90s: 'Puro 80s & 90s',
+    rock: 'Rock & Inni',
+    disney: 'Disney & Infanzia',
+    anime: 'Anime & Sigle',
+    videogames: 'Videogiochi',
+    movies: 'Cinema & Serie',
+  },
+};
+
+const PT: TranslationBundle = {
+  ...ES,
+  tagline: 'Adivinhe a música e complete uma linha',
+  languageLabel: 'Idioma',
+  roomLabel: 'Sala',
+  fromHost: (host) => `De ${host}`,
+  playerSingular: 'jogador',
+  playerPlural: 'jogadores',
+  inProgress: 'Em andamento',
+  roomInactive: 'Esta sala não está mais ativa. Digite outro código abaixo.',
+  yourNickname: 'Seu apelido',
+  createRoom: 'Criar sala',
+  creating: 'Criando...',
+  joinWithCode: 'Entrar com código',
+  roomCodeLabel: 'Código da sala',
+  newRoomCodeLabel: 'Novo código da sala',
+  enterRoom: 'Entrar na sala',
+  entering: 'Entrando...',
+  createOwnRoom: 'Criar minha sala',
+  back: 'Voltar',
+  howToPlay: 'Como jogar',
+  mute: 'Silenciar',
+  unmute: 'Ativar som',
+  hostMenu: 'Menu do anfitrião',
+  invite: 'Convidar',
+  copied: 'Copiado',
+  leaveRoom: 'Sair da sala',
+  playersCount: (n) => `Jogadores (${n})`,
+  youAreHost: 'Você é o anfitrião',
+  waitingStart: 'Aguardando início',
+  music: 'Música',
+  tracksCount: (n) => `${n} músicas`,
+  change: 'Alterar',
+  done: 'Pronto',
+  difficulty: 'Dificuldade',
+  expert: 'Experiente',
+  easy: 'Fácil',
+  options: 'Opções',
+  roomMode: 'Modo da sala',
+  online: 'Online',
+  salonMode: 'Modo sala (todos juntos)',
+  salonShort: 'Modo sala',
+  roomChat: 'Chat da sala',
+  chatOn: 'Chat ativado',
+  chatOff: 'Chat desativado',
+  noChatShort: 'Sem chat',
+  winGoal: 'Objetivo',
+  oneLine: '1 linha',
+  twoLines: '2 linhas',
+  fullCard: 'Cartela cheia',
+  eraTitle: 'Época musical',
+  allEras: 'Todas as épocas',
+  before2000Short: 'Antes 2000',
+  modern2000Short: '2000 – hoje',
+  roundTime: 'Tempo por rodada',
+  myCard: 'Minha cartela 5×5',
+  hideCard: 'Ocultar cartela',
+  startGame: 'Iniciar partida',
+  waitingHostStart: 'Aguardando o anfitrião iniciar…',
+  roundNum: (n) => `Rodada ${n}`,
+  tapToEnableAudio: 'Toque para ativar o áudio',
+  spinningWheel: 'Girando a roleta…',
+  roundCategory: 'Categoria da rodada',
+  titlePlaceholder: 'Título da música...',
+  artistPlaceholder: 'Artista ou banda...',
+  confirmAnswer: 'Confirmar',
+  updateAnswer: 'Atualizar',
+  confirmVal: (val) => `Confirmar ${val}`,
+  updateVal: (val) => `Atualizar para ${val}`,
+  before2000Btn: 'Antes de 2000',
+  after2000Btn: '2000 ou depois',
+  savedAnswer: (val) => `Salva: ${val}`,
+  answeredCount: (a, total) => `${a}/${total} responderam`,
+  skip: 'Pular',
+  youGotIt: 'ACERTOU!',
+  wrongAnswer: 'ERROU',
+  noAnswer: 'SEM RESPOSTA',
+  pickTile: (cat) => `Escolha uma casa ${cat}`,
+  tileMarked: 'Casa marcada',
+  markTimeUp: 'Tempo esgotado',
+  tabMyCard: (best) => `Cartela (${best}/5)`,
+  tabAnswers: (n) => `Respostas (${n})`,
+  tapTilePrompt: (cat) => `Toque em uma casa ${cat}`,
+  correctBtn: 'Certo',
+  wrongBtn: 'Errado',
+  noAnswerShort: 'Sem resposta',
+  nextRound: 'Próxima rodada',
+  nextRoundWaiting: (n, sec) => `Próxima rodada (${n} marcando · ${sec}s)`,
+  pickGlowingTile: 'Toque em uma casa iluminada',
+  waitingNextRound: 'Aguardando próxima rodada…',
+  bingoTitle: 'BINGO!',
+  completedInRounds: (n) => `Concluído em ${n} rodadas`,
+  playAgain: 'Jogar novamente',
+  waitingNewGame: 'Aguardando nova partida…',
+  tilesAndHits: (tiles, hits) => `${tiles} casas · ${hits} acertos`,
+  andWord: 'e',
+  awardFastest: 'Mais rápido',
+  awardAccuracy: 'Melhor precisão',
+  awardStreak: 'Sequência imbatível',
+  chatEmpty: 'Nenhuma mensagem ainda…',
+  chatPlaceholder: 'Escreva uma mensagem...',
+  close: 'Fechar',
+  scanToJoin: 'Escaneie para entrar',
+  shareLink: 'Compartilhar link',
+  linkCopied: 'Link copiado',
+  createdBy: 'Criado por',
+  aboutTrigger: 'pacotato · Sobre',
+  gotIt: 'Entendi!',
+  enable: 'Ativar',
+  disable: 'Desativar',
+  handOver: 'Passar',
+  confirmBan: 'Confirmar ban',
+  no: 'Não',
+  categories: {
+    title: { label: 'Título', shortLabel: 'TÍTULO', prompt: 'Qual é o título da música?' },
+    artist: { label: 'Artista / Banda', shortLabel: 'ARTISTA', prompt: 'Quem canta ou toca esta música?' },
+    exact_year: { label: 'Ano exato', shortLabel: 'ANO', prompt: 'Em que ano exato foi lançada?' },
+    year_pm3: { label: 'Ano (±3)', shortLabel: '±3 ANOS', prompt: 'Em que ano foi lançada? (±3 anos)' },
+    decade: { label: 'Década', shortLabel: 'DÉCADA', prompt: 'De qual década é esta música?' },
+    before_2000: { label: 'Antes de 2000?', shortLabel: '<2000?', prompt: 'Lançada antes de 2000 ou de 2000 em diante?' },
+    year_pm4: { label: 'Ano (±4)', shortLabel: '±4 ANOS', prompt: 'Em que ano foi lançada? (±4 anos)' },
+    year_pm2: { label: 'Ano (±2)', shortLabel: '±2 ANOS', prompt: 'Em que ano foi lançada? (±2 anos)' },
+  },
+  packs: {
+    international: 'Hits Globais',
+    spanish: 'Em Espanhol',
+    fiesta: 'Festa & Pista',
+    retro80s90s: 'Puro 80s & 90s',
+    rock: 'Rock & Hinos',
+    disney: 'Disney & Infância',
+    anime: 'Anime & Openings',
+    videogames: 'Videogames',
+    movies: 'Cinema & Séries',
+  },
+};
+
+const BUNDLES: Record<LangCode, TranslationBundle> = {
+  es: ES,
+  en: EN,
+  fr: FR,
+  de: DE,
+  it: IT,
+  pt: PT,
+};
+
+interface I18nContextValue {
+  lang: LangCode;
+  setLang: (code: LangCode) => void;
+  t: TranslationBundle;
+}
+
+const I18nContext = createContext<I18nContextValue>({
+  lang: 'es',
+  setLang: () => {},
+  t: ES,
+});
+
+function loadInitialLang(): LangCode {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY) as LangCode | null;
+    if (saved && saved in BUNDLES) return saved;
+  } catch {
+    // ignore
+  }
+  return 'es';
+}
+
+export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [lang, setLangState] = useState<LangCode>(loadInitialLang);
+
+  const setLang = (code: LangCode) => {
+    setLangState(code);
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, code);
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const value = useMemo(
+    () => ({ lang, setLang, t: BUNDLES[lang] }),
+    [lang]
+  );
+
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+};
+
+export function useI18n(): I18nContextValue {
+  return useContext(I18nContext);
+}

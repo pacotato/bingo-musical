@@ -13,6 +13,7 @@ import type {
   PlayerPublic,
   RoomSettings,
 } from '@bingo-musical/shared';
+import { useI18n } from '../lib/i18n';
 
 interface HostMenuModalProps {
   open: boolean;
@@ -35,6 +36,7 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
   onKickPlayer,
   onClose,
 }) => {
+  const { t } = useI18n();
   const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
 
   if (!open) return null;
@@ -58,40 +60,36 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
         <button
           type="button"
           onClick={handleClose}
-          aria-label="Cerrar"
+          aria-label={t.close}
           className="absolute right-3.5 top-3.5 rounded-full p-1.5 text-white/40 hover:bg-white/10 hover:text-white transition"
         >
           <X className="h-4 w-4" />
         </button>
 
-        {/* Title */}
         <div className="flex items-center gap-2">
           <Crown className="h-5 w-5 text-amber-400" />
-          <h3 className="text-base font-extrabold text-white">
-            Menú de anfitrión
-          </h3>
+          <h3 className="text-base font-extrabold text-white">{t.hostMenu}</h3>
         </div>
 
-        {/* Room Mode (Online vs Modo salón) */}
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-white/60">
             <Volume2 className="h-3.5 w-3.5" />
-            <span>Modo de sala</span>
+            <span>{t.roomMode}</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
                 {
                   id: 'all' as AudioMode,
-                  title: 'Online',
-                  sub: 'Audio en todos + chat',
-                  tip: 'Cada jugador escucha la música en su dispositivo y el chat está activo',
+                  title: t.online,
+                  sub: t.onlineSub,
+                  tip: t.onlineTip,
                 },
                 {
                   id: 'host_only' as AudioMode,
-                  title: 'Modo salón (todos juntos)',
-                  sub: 'Solo tu audio · sin chat',
-                  tip: 'Suena solo en el dispositivo del anfitrión para evitar eco y oculta el chat',
+                  title: t.salonMode,
+                  sub: t.salonSub,
+                  tip: t.salonTip,
                 },
               ] as const
             ).map((opt) => {
@@ -118,7 +116,6 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
           </div>
         </div>
 
-        {/* Chat Toggle */}
         <div className="flex items-center justify-between rounded-2xl bg-white/[0.04] px-3.5 py-3 ring-1 ring-white/[0.06]">
           <div className="flex items-center gap-2.5">
             {settings.chatEnabled ? (
@@ -127,9 +124,9 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
               <MessageCircleOff className="h-4 w-4 text-white/40" />
             )}
             <div>
-              <div className="text-xs font-bold text-white">Chat de sala</div>
+              <div className="text-xs font-bold text-white">{t.roomChat}</div>
               <div className="text-[11px] text-white/45">
-                {settings.chatEnabled ? 'Visible para todos' : 'Oculto'}
+                {settings.chatEnabled ? t.hostChatVisible : t.hostChatHidden}
               </div>
             </div>
           </div>
@@ -145,20 +142,19 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
                 : 'bg-cyan-500 text-slate-950'
             }`}
           >
-            {settings.chatEnabled ? 'Desactivar' : 'Activar'}
+            {settings.chatEnabled ? t.disable : t.enable}
           </button>
         </div>
 
-        {/* Players Management: Transfer Host & Kick/Ban */}
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-white/60">
             <Users className="h-3.5 w-3.5" />
-            <span>Jugadores ({otherPlayers.length})</span>
+            <span>{t.playersCount(otherPlayers.length)}</span>
           </div>
 
           {otherPlayers.length === 0 ? (
             <p className="rounded-2xl bg-white/[0.03] py-4 text-center text-xs text-white/40">
-              No hay otros jugadores en la sala todavía.
+              {t.noOtherPlayers}
             </p>
           ) : (
             <div className="space-y-2 max-h-56 overflow-y-auto">
@@ -188,11 +184,11 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
                             onTransferHost(p.id);
                             handleClose();
                           }}
-                          title="Ceder anfitrión"
+                          title={t.handOver}
                           className="inline-flex items-center gap-1 rounded-xl bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-300 hover:bg-amber-500/25 active:scale-95 transition"
                         >
                           <Crown className="h-3.5 w-3.5" />
-                          <span>Ceder</span>
+                          <span>{t.handOver}</span>
                         </button>
                       )}
 
@@ -206,22 +202,22 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
                             }}
                             className="rounded-xl bg-rose-500 px-2.5 py-1.5 text-[11px] font-bold text-white active:scale-95 transition"
                           >
-                            Confirmar ban
+                            {t.confirmBan}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmKickId(null)}
                             className="rounded-xl bg-white/10 px-2 py-1.5 text-[11px] font-semibold text-white/70"
                           >
-                            No
+                            {t.no}
                           </button>
                         </div>
                       ) : (
                         <button
                           type="button"
                           onClick={() => setConfirmKickId(p.id)}
-                          aria-label={`Expulsar y banear a ${p.name}`}
-                          title="Expulsar y banear"
+                          aria-label={t.kickBanTooltip}
+                          title={t.kickBanTooltip}
                           className="inline-flex items-center justify-center rounded-xl bg-rose-500/15 p-1.5 text-rose-300 hover:bg-rose-500/25 active:scale-95 transition"
                         >
                           <Ban className="h-3.5 w-3.5" />

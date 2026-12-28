@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 
 export const AboutBadge: React.FC = () => {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
 
   return (
@@ -19,7 +21,7 @@ export const AboutBadge: React.FC = () => {
               className="h-full w-full object-contain"
             />
           </span>
-          <span>pacotato · Acerca de</span>
+          <span>{t.aboutTrigger}</span>
         </button>
       </div>
 
@@ -50,14 +52,14 @@ export const AboutBadge: React.FC = () => {
             </div>
 
             <h3 className="text-base font-extrabold text-white">
-              Bingo Musical
+              {t.appName}
             </h3>
             <p className="mt-1 text-xs text-white/55">
-              Creado por <span className="font-semibold text-white/85">pacotato</span>
+              {t.createdBy}{' '}
+              <span className="font-semibold text-white/85">pacotato</span>
             </p>
             <p className="mt-3 text-xs leading-relaxed text-white/45">
-              Juego de bingo musical multijugador para móviles con salas en
-              tiempo real, cartones equilibrados 5×5 y packs temáticos.
+              {t.aboutDesc}
             </p>
 
             <button
@@ -65,7 +67,7 @@ export const AboutBadge: React.FC = () => {
               onClick={() => setOpen(false)}
               className="mt-5 w-full rounded-xl bg-white/[0.08] py-2.5 text-xs font-bold text-white/85 hover:bg-white/15 transition"
             >
-              Cerrar
+              {t.close}
             </button>
           </div>
         </div>
