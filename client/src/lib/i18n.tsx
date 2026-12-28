@@ -1262,14 +1262,36 @@ const I18nContext = createContext<I18nContextValue>({
   t: ES,
 });
 
+function detectSystemLang(): LangCode {
+  if (typeof navigator === 'undefined') return 'es';
+  const candidates =
+    Array.isArray(navigator.languages) && navigator.languages.length > 0
+      ? navigator.languages
+      : navigator.language
+      ? [navigator.language]
+      : [];
+
+  for (const raw of candidates) {
+    const base = raw.toLowerCase().split('-')[0];
+    if (base in BUNDLES) {
+      return base as LangCode;
+    }
+    // Regional languages in Spain fall back naturally to Spanish
+    if (base === 'ca' || base === 'gl' || base === 'eu') {
+      return 'es';
+    }
+  }
+  return 'en';
+}
+
 function loadInitialLang(): LangCode {
   try {
     const saved = localStorage.getItem(LANG_STORAGE_KEY) as LangCode | null;
     if (saved && saved in BUNDLES) return saved;
   } catch {
-    // ignore
+    // ignore storage errors
   }
-  return 'es';
+  return detectSystemLang();
 }
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({
