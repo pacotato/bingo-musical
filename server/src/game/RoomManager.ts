@@ -1,0 +1,854 @@
+import crypto from 'node:crypto';
+import type { Server } from 'socket.io';
+import {
+  MODE_CATEGORIES,
+  type BingoCard,
+  type CategoryId,
+  type GamePhase,
+  type PackId,
+  type PlayerPublic,
+  type RevealedAnswer,
+  type RoomActionResult,
+  type RoomPublicState,
+  type RoomSettings,
+  type RoundPublicState,
+  type WinningLine,
+} from '@hitster/shared';
+import { getSongsForPacks, type SongEntry } from '../data/songs.js';
+import { resolveSongMedia } from '../services/musicResolver.js';
+import {
+  findWinningLine,
+  generateBalancedBingoCard,
+  getCardProgress,
+  hasUnmarkedCategoryCell,
+} from '../utils/bingo.js';
+import { evaluateAnswer } from '../utils/matcher.js';
+
+interface InternalPlayer {
+  id: string;
+  sessionToken: string;
+  socketId: string | null;
+  name: string;
+  isHost: boolean;
+  connected: boolean;
+  card: BingoCard;
+  winningLine: WinningLine | null;
+  correctCount: number;
+}
+
+interface InternalAnswer {
+  rawAnswer: string;
+  autoCorrect: boolean;
+  isCorrect: boolean;
+  gmOverridden: boolean;
+}
+
+interface InternalRound {
+  roundNumber: number;
+  category: CategoryId;
+  song: SongEntry;
+  artworkUrl: string | null;
+  audioReady: boolean;
+  spinStartedAt: number;
+  spinEndsAt: number;
+  playStartedAt: number | null;
+  playEndsAt: number | null;
+  answers: Map<string, InternalAnswer>;
+  markedPlayers: Set<string>;
+}
+
+interface InternalRoom {
+  code: string;
+  phase: GamePhase;
+  settings: RoomSettings;
+  players: Map<string, InternalPlayer>; // keyed by playerId
+  deck: SongEntry[];
+  recentCategories: CategoryId[];
+  currentRound: InternalRound | null;
+  winnerIds: string[];
+  lastActivityAt: number;
+  spinTimer: NodeJS.Timeout | null;
+  playTimer: NodeJS.Timeout | null;
+}
+
+const DEFAULT_SETTINGS: RoomSettings = {
+  difficulty: 'expert',
+  packs: ['international', 'spanish'],
+  audioMode: 'all',
+  roundDurationSec: 25,
+};
+
+const SPIN_DURATION_MS = 3400;
+const ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function shuffle<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function normalizeNameKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export class RoomManager {
+  private rooms = new Map<string, InternalRoom>();
+  private socketIndex = new Map<string, { roomCode: string; playerId: string }>();
+  private io: Server;
+  private cleanupInterval: NodeJS.Timeout;
+
+  constructor(io: Server) {
+    this.io = io;
+    this.cleanupInterval = setInterval(() => this.cleanupStaleRooms(), 10 * 60 * 1000);
+  }
+
+  destroy(): void {
+    clearInterval(this.cleanupInterval);
+    for (const room of this.rooms.values()) {
+      this.clearTimers(room);
+    }
+  }
+
+  private clearTimers(room: InternalRoom): void {
+    if (room.spinTimer) {
+      clearTimeout(room.spinTimer);
+      room.spinTimer = null;
+    }
+    if (room.playTimer) {
+      clearTimeout(room.playTimer);
+      room.playTimer = null;
+    }
+  }
+
+  private generateRoomCode(): string {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+      }
+      if (!this.rooms.has(code)) return code;
+    }
+    return crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 5);
+  }
+
+  private getActiveCategories(room: InternalRoom): CategoryId[] {
+    return MODE_CATEGORIES[room.settings.difficulty];
+  }
+
+  private sanitizeSettings(partial?: Partial<RoomSettings>): RoomSettings {
+    const difficulty = partial?.difficulty === 'easy' ? 'easy' : 'expert';
+    const validPacks: PackId[] = ['international', 'spanish', 'rock', 'videogames', 'movies'];
+    const packs = (partial?.packs ?? DEFAULT_SETTINGS.packs).filter((p): p is PackId =>
+      validPacks.includes(p)
+    );
+    const audioMode = partial?.audioMode === 'host_only' ? 'host_only' : 'all';
+    const duration = Number(partial?.roundDurationSec);
+    const roundDurationSec =
+      Number.isFinite(duration) && duration >= 15 && duration <= 45
+        ? Math.round(duration)
+        : DEFAULT_SETTINGS.roundDurationSec;
+
+    return {
+      difficulty,
+      packs: packs.length > 0 ? packs : ['international'],
+      audioMode,
+      roundDurationSec,
+    };
+  }
+
+  public getRoomState(room: InternalRoom): RoomPublicState {
+    const players: PlayerPublic[] = [];
+    const round = room.currentRound;
+
+    for (const p of room.players.values()) {
+      const progress = getCardProgress(p.card);
+      const ans = round?.answers.get(p.id);
+      const isCorrectInReveal =
+        room.phase === 'reveal' && Boolean(ans?.isCorrect);
+      const hasMarked = Boolean(round?.markedPlayers.has(p.id));
+      const canMark =
+        isCorrectInReveal &&
+        !hasMarked &&
+        round !== null &&
+        hasUnmarkedCategoryCell(p.card, round.category);
+
+      players.push({
+        id: p.id,
+        name: p.name,
+        isHost: p.isHost,
+        connected: p.connected,
+        card: p.card,
+        markedCount: progress.markedCount,
+        bestLineCount: progress.bestLineCount,
+        winningLine: p.winningLine,
+        hasAnsweredCurrentRound: Boolean(ans),
+        canMarkThisRound: canMark,
+        hasMarkedThisRound: hasMarked,
+        correctCount: p.correctCount,
+      });
+    }
+
+    // Sort: Host first, then by bestLineCount desc, then markedCount desc
+    players.sort((a, b) => {
+      if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
+      if (b.bestLineCount !== a.bestLineCount) return b.bestLineCount - a.bestLineCount;
+      return b.markedCount - a.markedCount;
+    });
+
+    let currentRound: RoundPublicState | null = null;
+    if (round) {
+      const activePlayers = Array.from(room.players.values()).filter((p) => p.connected);
+      const audioUrl = round.audioReady ? `/api/audio/${round.song.id}` : null;
+      const isRevealed = room.phase === 'reveal' || room.phase === 'finished';
+
+      const revealedAnswers: RevealedAnswer[] = isRevealed
+        ? Array.from(room.players.values()).map((p) => {
+            const ans = round.answers.get(p.id);
+            return {
+              playerId: p.id,
+              playerName: p.name,
+              rawAnswer: ans?.rawAnswer ?? '',
+              autoCorrect: ans?.autoCorrect ?? false,
+              isCorrect: ans?.isCorrect ?? false,
+              gmOverridden: ans?.gmOverridden ?? false,
+            };
+          })
+        : [];
+
+      currentRound = {
+        roundNumber: round.roundNumber,
+        category: round.category,
+        spinStartedAt: round.spinStartedAt,
+        spinEndsAt: round.spinEndsAt,
+        playStartedAt: round.playStartedAt,
+        playEndsAt: round.playEndsAt,
+        audioUrl: room.phase === 'playing' || isRevealed ? audioUrl : null,
+        audioReady: round.audioReady,
+        answeredCount: round.answers.size,
+        totalActivePlayers: Math.max(activePlayers.length, 1),
+        revealedSong: isRevealed
+          ? {
+              id: round.song.id,
+              title: round.song.title,
+              artist: round.song.artist,
+              year: round.song.year,
+              decade: Math.floor(round.song.year / 10) * 10,
+              artworkUrl: round.artworkUrl,
+              audioUrl,
+            }
+          : null,
+        answers: revealedAnswers,
+      };
+    }
+
+    return {
+      code: room.code,
+      phase: room.phase,
+      settings: room.settings,
+      players,
+      currentRound,
+      winnerIds: room.winnerIds,
+      serverTime: Date.now(),
+      remainingSongsInDeck: room.deck.length,
+    };
+  }
+
+  private broadcastRoom(room: InternalRoom): void {
+    room.lastActivityAt = Date.now();
+    this.io.to(room.code).emit('room:state', this.getRoomState(room));
+  }
+
+  public roomExists(code: string): boolean {
+    return this.rooms.has(code.trim().toUpperCase());
+  }
+
+  public getRoomSummary(code: string): {
+    exists: boolean;
+    phase?: GamePhase;
+    playerCount?: number;
+    hostName?: string;
+    difficulty?: RoomSettings['difficulty'];
+  } {
+    const room = this.rooms.get(code.trim().toUpperCase());
+    if (!room) return { exists: false };
+    const host = Array.from(room.players.values()).find((p) => p.isHost);
+    return {
+      exists: true,
+      phase: room.phase,
+      playerCount: room.players.size,
+      hostName: host?.name ?? 'Anfitrión',
+      difficulty: room.settings.difficulty,
+    };
+  }
+
+  public createRoom(
+    socketId: string,
+    playerName: string,
+    sessionToken: string,
+    settingsInput?: Partial<RoomSettings>
+  ): RoomActionResult {
+    const cleanName = playerName.trim().slice(0, 20);
+    if (cleanName.length < 2) {
+      return { ok: false, error: 'Tu apodo debe tener al menos 2 caracteres.' };
+    }
+
+    const code = this.generateRoomCode();
+    const settings = this.sanitizeSettings(settingsInput);
+    const categories = MODE_CATEGORIES[settings.difficulty];
+    const playerId = crypto.randomUUID();
+
+    const hostPlayer: InternalPlayer = {
+      id: playerId,
+      sessionToken,
+      socketId,
+      name: cleanName,
+      isHost: true,
+      connected: true,
+      card: generateBalancedBingoCard(categories),
+      winningLine: null,
+      correctCount: 0,
+    };
+
+    const room: InternalRoom = {
+      code,
+      phase: 'lobby',
+      settings,
+      players: new Map([[playerId, hostPlayer]]),
+      deck: shuffle(getSongsForPacks(settings.packs)),
+      recentCategories: [],
+      currentRound: null,
+      winnerIds: [],
+      lastActivityAt: Date.now(),
+      spinTimer: null,
+      playTimer: null,
+    };
+
+    this.rooms.set(code, room);
+    this.socketIndex.set(socketId, { roomCode: code, playerId });
+
+    const socket = this.io.sockets.sockets.get(socketId);
+    socket?.join(code);
+
+    const state = this.getRoomState(room);
+    this.broadcastRoom(room);
+    return { ok: true, roomCode: code, playerId, state };
+  }
+
+  public joinRoom(
+    socketId: string,
+    roomCodeInput: string,
+    playerName: string,
+    sessionToken: string
+  ): RoomActionResult {
+    const code = roomCodeInput.trim().toUpperCase();
+    const room = this.rooms.get(code);
+    if (!room) {
+      return { ok: false, error: `No existe ninguna sala con el código "${code}".` };
+    }
+
+    // Check if this sessionToken is already in this room (seamless mobile reconnect!)
+    const existingBySession = Array.from(room.players.values()).find(
+      (p) => p.sessionToken === sessionToken
+    );
+
+    if (existingBySession) {
+      if (existingBySession.socketId && existingBySession.socketId !== socketId) {
+        this.socketIndex.delete(existingBySession.socketId);
+      }
+      existingBySession.socketId = socketId;
+      existingBySession.connected = true;
+      this.socketIndex.set(socketId, { roomCode: code, playerId: existingBySession.id });
+      this.io.sockets.sockets.get(socketId)?.join(code);
+      this.broadcastRoom(room);
+      return {
+        ok: true,
+        roomCode: code,
+        playerId: existingBySession.id,
+        state: this.getRoomState(room),
+      };
+    }
+
+    const cleanName = playerName.trim().slice(0, 20);
+    if (cleanName.length < 2) {
+      return { ok: false, error: 'Introduce un apodo de al menos 2 caracteres.' };
+    }
+
+    // Strict duplicate nickname check (case-insensitive)
+    const nameKey = normalizeNameKey(cleanName);
+    const duplicate = Array.from(room.players.values()).some(
+      (p) => normalizeNameKey(p.name) === nameKey
+    );
+    if (duplicate) {
+      return {
+        ok: false,
+        error: `El apodo "${cleanName}" ya está en uso en esta sala. ¡Elige otro!`,
+      };
+    }
+
+    const playerId = crypto.randomUUID();
+    const newPlayer: InternalPlayer = {
+      id: playerId,
+      sessionToken,
+      socketId,
+      name: cleanName,
+      isHost: false,
+      connected: true,
+      card: generateBalancedBingoCard(this.getActiveCategories(room)),
+      winningLine: null,
+      correctCount: 0,
+    };
+
+    room.players.set(playerId, newPlayer);
+    this.socketIndex.set(socketId, { roomCode: code, playerId });
+    this.io.sockets.sockets.get(socketId)?.join(code);
+
+    this.broadcastRoom(room);
+    return { ok: true, roomCode: code, playerId, state: this.getRoomState(room) };
+  }
+
+  public reconnectSession(
+    socketId: string,
+    roomCodeInput: string,
+    sessionToken: string
+  ): RoomActionResult {
+    const code = roomCodeInput.trim().toUpperCase();
+    const room = this.rooms.get(code);
+    if (!room) {
+      return { ok: false, error: 'La sala ya no existe.' };
+    }
+    const existing = Array.from(room.players.values()).find(
+      (p) => p.sessionToken === sessionToken
+    );
+    if (!existing) {
+      return { ok: false, error: 'Sesión no encontrada en esta sala.' };
+    }
+
+    if (existing.socketId && existing.socketId !== socketId) {
+      this.socketIndex.delete(existing.socketId);
+    }
+    existing.socketId = socketId;
+    existing.connected = true;
+    this.socketIndex.set(socketId, { roomCode: code, playerId: existing.id });
+    this.io.sockets.sockets.get(socketId)?.join(code);
+
+    this.broadcastRoom(room);
+    return {
+      ok: true,
+      roomCode: code,
+      playerId: existing.id,
+      state: this.getRoomState(room),
+    };
+  }
+
+  public updateSettings(
+    socketId: string,
+    partial: Partial<RoomSettings>
+  ): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const player = room.players.get(ref.playerId);
+    if (!player?.isHost) {
+      return { ok: false, error: 'Solo el Game Master puede cambiar los ajustes.' };
+    }
+    if (room.phase !== 'lobby') {
+      return { ok: false, error: 'Solo puedes cambiar los ajustes antes de empezar.' };
+    }
+
+    const prevDifficulty = room.settings.difficulty;
+    room.settings = this.sanitizeSettings({ ...room.settings, ...partial });
+    room.deck = shuffle(getSongsForPacks(room.settings.packs));
+
+    if (prevDifficulty !== room.settings.difficulty) {
+      const cats = this.getActiveCategories(room);
+      for (const p of room.players.values()) {
+        p.card = generateBalancedBingoCard(cats);
+      }
+    }
+
+    this.broadcastRoom(room);
+    return { ok: true, state: this.getRoomState(room) };
+  }
+
+  public async startGameOrNextRound(socketId: string): Promise<RoomActionResult> {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const player = room.players.get(ref.playerId);
+    if (!player?.isHost) {
+      return { ok: false, error: 'Solo el Game Master puede iniciar la ronda.' };
+    }
+
+    if (room.phase === 'spinning' || room.phase === 'playing') {
+      return { ok: false, error: 'Ya hay una ronda en curso.' };
+    }
+
+    if (room.phase === 'finished') {
+      return { ok: false, error: 'La partida ya terminó. Crea una nueva partida.' };
+    }
+
+    await this.launchRound(room);
+    return { ok: true, state: this.getRoomState(room) };
+  }
+
+  private pickNextCategory(room: InternalRoom): CategoryId {
+    const categories = this.getActiveCategories(room);
+    const lastTwo = room.recentCategories.slice(-2);
+    // Avoid picking the same category 3 times in a row, and slightly reduce immediate repeats
+    let pool = categories;
+    if (lastTwo.length === 2 && lastTwo[0] === lastTwo[1]) {
+      pool = categories.filter((c) => c !== lastTwo[0]);
+    } else if (lastTwo.length >= 1 && Math.random() < 0.65) {
+      pool = categories.filter((c) => c !== lastTwo[lastTwo.length - 1]);
+    }
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    room.recentCategories.push(chosen);
+    return chosen;
+  }
+
+  private drawNextSong(room: InternalRoom): SongEntry {
+    if (room.deck.length === 0) {
+      room.deck = shuffle(getSongsForPacks(room.settings.packs));
+    }
+    return room.deck.pop()!;
+  }
+
+  private async launchRound(room: InternalRoom): Promise<void> {
+    this.clearTimers(room);
+
+    const nextRoundNumber = (room.currentRound?.roundNumber ?? 0) + 1;
+    const category = this.pickNextCategory(room);
+
+    // Draw a song and start spinning immediately so UI feels snappy
+    let song = this.drawNextSong(room);
+    const now = Date.now();
+
+    const round: InternalRound = {
+      roundNumber: nextRoundNumber,
+      category,
+      song,
+      artworkUrl: null,
+      audioReady: false,
+      spinStartedAt: now,
+      spinEndsAt: now + SPIN_DURATION_MS,
+      playStartedAt: null,
+      playEndsAt: null,
+      answers: new Map(),
+      markedPlayers: new Set(),
+    };
+
+    room.phase = 'spinning';
+    room.currentRound = round;
+    this.broadcastRoom(room);
+
+    // Resolve audio in parallel during the spin animation!
+    // Try up to 4 songs if an API preview happens to be unavailable.
+    const resolvePromise = (async () => {
+      for (let tries = 0; tries < 4; tries++) {
+        const media = await resolveSongMedia(song);
+        if (media) {
+          round.song = song;
+          round.artworkUrl = media.artworkUrl;
+          round.audioReady = true;
+          return;
+        }
+        song = this.drawNextSong(room);
+      }
+      // Even if all failed (e.g., offline), keep last song so room doesn't hang
+      round.song = song;
+      round.audioReady = false;
+    })();
+
+    room.spinTimer = setTimeout(async () => {
+      await resolvePromise;
+      // Ensure room is still in this same spinning round
+      if (room.phase !== 'spinning' || room.currentRound !== round) return;
+
+      const playStart = Date.now();
+      const durationMs = room.settings.roundDurationSec * 1000;
+      round.playStartedAt = playStart;
+      round.playEndsAt = playStart + durationMs;
+      room.phase = 'playing';
+      this.broadcastRoom(room);
+
+      room.playTimer = setTimeout(() => {
+        if (room.phase === 'playing' && room.currentRound === round) {
+          this.revealRound(room);
+        }
+      }, durationMs);
+    }, SPIN_DURATION_MS);
+  }
+
+  public submitAnswer(socketId: string, rawAnswer: string): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room || room.phase !== 'playing' || !room.currentRound) {
+      return { ok: false, error: 'Ahora no se pueden enviar respuestas.' };
+    }
+
+    const round = room.currentRound;
+    const clean = String(rawAnswer ?? '').trim().slice(0, 120);
+    if (!clean) {
+      return { ok: false, error: 'Escribe o selecciona una respuesta antes de enviar.' };
+    }
+
+    const autoCorrect = evaluateAnswer(round.category, clean, round.song);
+    round.answers.set(ref.playerId, {
+      rawAnswer: clean,
+      autoCorrect,
+      isCorrect: autoCorrect,
+      gmOverridden: false,
+    });
+
+    // Check if ALL connected players have answered -> reveal early after a short 600ms beat!
+    const connectedIds = Array.from(room.players.values())
+      .filter((p) => p.connected)
+      .map((p) => p.id);
+    const allAnswered =
+      connectedIds.length > 0 && connectedIds.every((id) => round.answers.has(id));
+
+    if (allAnswered) {
+      this.clearTimers(room);
+      this.broadcastRoom(room);
+      room.playTimer = setTimeout(() => {
+        if (room.phase === 'playing' && room.currentRound === round) {
+          this.revealRound(room);
+        }
+      }, 650);
+    } else {
+      this.broadcastRoom(room);
+    }
+
+    return { ok: true };
+  }
+
+  public endRoundNow(socketId: string): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const player = room.players.get(ref.playerId);
+    if (!player?.isHost) {
+      return { ok: false, error: 'Solo el Game Master puede terminar la ronda.' };
+    }
+
+    if (room.phase !== 'playing') {
+      return { ok: false, error: 'La ronda no está en curso.' };
+    }
+
+    this.revealRound(room);
+    return { ok: true };
+  }
+
+  private revealRound(room: InternalRoom): void {
+    this.clearTimers(room);
+    if (!room.currentRound) return;
+
+    // Increment correctCount for players who got it right
+    for (const [playerId, ans] of room.currentRound.answers.entries()) {
+      if (ans.isCorrect) {
+        const p = room.players.get(playerId);
+        if (p) p.correctCount += 1;
+      }
+    }
+
+    room.phase = 'reveal';
+    this.broadcastRoom(room);
+  }
+
+  public toggleOverrideAnswer(
+    socketId: string,
+    targetPlayerId: string
+  ): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room || room.phase !== 'reveal' || !room.currentRound) {
+      return { ok: false, error: 'Solo se pueden revisar respuestas durante la revelación.' };
+    }
+
+    const host = room.players.get(ref.playerId);
+    if (!host?.isHost) {
+      return { ok: false, error: 'Solo el Game Master puede validar respuestas.' };
+    }
+
+    const round = room.currentRound;
+    const ans = round.answers.get(targetPlayerId);
+    if (!ans) {
+      return { ok: false, error: 'Este jugador no envió respuesta.' };
+    }
+
+    // Don't revoke if the player already marked their tile this round
+    if (ans.isCorrect && round.markedPlayers.has(targetPlayerId)) {
+      return { ok: false, error: 'Este jugador ya tachó su casilla en esta ronda.' };
+    }
+
+    const targetPlayer = room.players.get(targetPlayerId);
+    ans.isCorrect = !ans.isCorrect;
+    ans.gmOverridden = ans.isCorrect !== ans.autoCorrect;
+
+    if (targetPlayer) {
+      targetPlayer.correctCount = Math.max(
+        0,
+        targetPlayer.correctCount + (ans.isCorrect ? 1 : -1)
+      );
+    }
+
+    this.broadcastRoom(room);
+    return { ok: true };
+  }
+
+  public markCell(socketId: string, row: number, col: number): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room || room.phase !== 'reveal' || !room.currentRound) {
+      return { ok: false, error: 'Solo puedes tachar casillas al finalizar una ronda.' };
+    }
+
+    const round = room.currentRound;
+    const player = room.players.get(ref.playerId);
+    if (!player) return { ok: false, error: 'Jugador no encontrado.' };
+
+    const ans = round.answers.get(player.id);
+    if (!ans?.isCorrect) {
+      return { ok: false, error: 'Solo puedes tachar si acertaste esta ronda.' };
+    }
+
+    if (round.markedPlayers.has(player.id)) {
+      return { ok: false, error: 'Ya has tachado tu casilla de esta ronda.' };
+    }
+
+    if (row < 0 || row > 4 || col < 0 || col > 4) {
+      return { ok: false, error: 'Casilla inválida.' };
+    }
+
+    const cell = player.card.cells[row][col];
+    if (cell.category !== round.category) {
+      return { ok: false, error: 'Debes elegir una casilla del color de la categoría ganada.' };
+    }
+    if (cell.marked) {
+      return { ok: false, error: 'Esa casilla ya está tachada.' };
+    }
+
+    cell.marked = true;
+    round.markedPlayers.add(player.id);
+
+    const winLine = findWinningLine(player.card);
+    if (winLine) {
+      player.winningLine = winLine;
+      if (!room.winnerIds.includes(player.id)) {
+        room.winnerIds.push(player.id);
+      }
+      room.phase = 'finished';
+      this.clearTimers(room);
+    }
+
+    this.broadcastRoom(room);
+    return { ok: true };
+  }
+
+  public resetGame(socketId: string): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const player = room.players.get(ref.playerId);
+    if (!player?.isHost) {
+      return { ok: false, error: 'Solo el Game Master puede reiniciar la partida.' };
+    }
+
+    this.clearTimers(room);
+    room.phase = 'lobby';
+    room.currentRound = null;
+    room.winnerIds = [];
+    room.recentCategories = [];
+    room.deck = shuffle(getSongsForPacks(room.settings.packs));
+
+    const cats = this.getActiveCategories(room);
+    for (const p of room.players.values()) {
+      p.card = generateBalancedBingoCard(cats);
+      p.winningLine = null;
+      p.correctCount = 0;
+    }
+
+    this.broadcastRoom(room);
+    return { ok: true, state: this.getRoomState(room) };
+  }
+
+  public leaveRoom(socketId: string): void {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return;
+
+    this.socketIndex.delete(socketId);
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return;
+
+    const player = room.players.get(ref.playerId);
+    if (!player) return;
+
+    this.io.sockets.sockets.get(socketId)?.leave(room.code);
+    room.players.delete(player.id);
+
+    if (room.players.size === 0) {
+      this.clearTimers(room);
+      this.rooms.delete(room.code);
+      return;
+    }
+
+    if (player.isHost) {
+      const nextHost =
+        Array.from(room.players.values()).find((p) => p.connected) ??
+        Array.from(room.players.values())[0];
+      if (nextHost) nextHost.isHost = true;
+    }
+
+    this.broadcastRoom(room);
+  }
+
+  public handleDisconnect(socketId: string): void {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return;
+
+    this.socketIndex.delete(socketId);
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return;
+
+    const player = room.players.get(ref.playerId);
+    if (!player || player.socketId !== socketId) return;
+
+    player.connected = false;
+    player.socketId = null;
+
+    this.broadcastRoom(room);
+  }
+
+  private cleanupStaleRooms(): void {
+    const now = Date.now();
+    for (const [code, room] of this.rooms.entries()) {
+      const anyConnected = Array.from(room.players.values()).some((p) => p.connected);
+      if (!anyConnected && now - room.lastActivityAt > ROOM_IDLE_TTL_MS) {
+        this.clearTimers(room);
+        this.rooms.delete(code);
+      }
+    }
+  }
+}

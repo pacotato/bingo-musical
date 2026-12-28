@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MODE_CATEGORIES } from '@hitster/shared';
+import {
+  findWinningLine,
+  generateBalancedBingoCard,
+  getCardProgress,
+} from './bingo.js';
+import { evaluateAnswer } from './matcher.js';
+import type { SongEntry } from '../data/songs.js';
+
+test('generateBalancedBingoCard produces a valid 5x5 Latin square', () => {
+  const cats = MODE_CATEGORIES.expert;
+  for (let trial = 0; trial < 20; trial++) {
+    const card = generateBalancedBingoCard(cats);
+    assert.equal(card.cells.length, 5);
+
+    // Every row has all 5 categories once
+    for (let r = 0; r < 5; r++) {
+      const rowSet = new Set(card.cells[r].map((c) => c.category));
+      assert.equal(rowSet.size, 5, `Row ${r} must have 5 distinct categories`);
+    }
+
+    // Every column has all 5 categories once
+    for (let c = 0; c < 5; c++) {
+      const colSet = new Set(card.cells.map((row) => row[c].category));
+      assert.equal(colSet.size, 5, `Col ${c} must have 5 distinct categories`);
+    }
+  }
+});
+
+test('findWinningLine detects horizontal and vertical lines, NOT diagonals', () => {
+  const card = generateBalancedBingoCard(MODE_CATEGORIES.expert);
+
+  // Mark main diagonal -> MUST NOT WIN
+  for (let i = 0; i < 5; i++) {
+    card.cells[i][i].marked = true;
+  }
+  assert.equal(findWinningLine(card), null, 'Main diagonal should NOT win');
+
+  // Mark anti-diagonal -> MUST NOT WIN
+  const card2 = generateBalancedBingoCard(MODE_CATEGORIES.expert);
+  for (let i = 0; i < 5; i++) {
+    card2.cells[i][4 - i].marked = true;
+  }
+  assert.equal(findWinningLine(card2), null, 'Anti-diagonal should NOT win');
+
+  // Mark row 2 -> WINS
+  const card3 = generateBalancedBingoCard(MODE_CATEGORIES.expert);
+  for (let c = 0; c < 5; c++) {
+    card3.cells[2][c].marked = true;
+  }
+  assert.deepEqual(findWinningLine(card3), { type: 'row', index: 2 });
+  assert.equal(getCardProgress(card3).bestLineCount, 5);
+
+  // Mark col 4 -> WINS
+  const card4 = generateBalancedBingoCard(MODE_CATEGORIES.expert);
+  for (let r = 0; r < 5; r++) {
+    card4.cells[r][4].marked = true;
+  }
+  assert.deepEqual(findWinningLine(card4), { type: 'col', index: 4 });
+});
+
+test('evaluateAnswer handles fuzzy titles, artists, years, decades and before_2000', () => {
+  const queen: SongEntry = {
+    id: 'test-1',
+    title: 'Bohemian Rhapsody',
+    artist: 'Queen',
+    year: 1975,
+    packs: ['rock'],
+    searchQuery: 'Queen Bohemian Rhapsody',
+  };
+
+  assert.equal(evaluateAnswer('title', 'Bohemian Rapsody', queen), true);
+  assert.equal(evaluateAnswer('title', 'bohemian rhapsody', queen), true);
+  assert.equal(evaluateAnswer('title', 'We Will Rock You', queen), false);
+
+  assert.equal(evaluateAnswer('artist', 'queen', queen), true);
+  assert.equal(evaluateAnswer('artist', 'Quen', queen), true);
+  assert.equal(evaluateAnswer('artist', 'Beatles', queen), false);
+
+  assert.equal(evaluateAnswer('exact_year', '1975', queen), true);
+  assert.equal(evaluateAnswer('exact_year', '1976', queen), false);
+
+  assert.equal(evaluateAnswer('year_pm3', '1972', queen), true);
+  assert.equal(evaluateAnswer('year_pm3', '1978', queen), true);
+  assert.equal(evaluateAnswer('year_pm3', '1979', queen), false);
+
+  assert.equal(evaluateAnswer('year_pm2', '1977', queen), true);
+  assert.equal(evaluateAnswer('year_pm2', '1978', queen), false);
+
+  assert.equal(evaluateAnswer('year_pm4', '1971', queen), true);
+  assert.equal(evaluateAnswer('year_pm4', '1980', queen), false);
+
+  assert.equal(evaluateAnswer('decade', '1970', queen), true);
+  assert.equal(evaluateAnswer('decade', '70s', queen), true);
+  assert.equal(evaluateAnswer('decade', '1980', queen), false);
+
+  assert.equal(evaluateAnswer('before_2000', 'before', queen), true);
+  assert.equal(evaluateAnswer('before_2000', 'after', queen), false);
+
+  const rosalia: SongEntry = {
+    id: 'test-2',
+    title: 'Despechá',
+    artist: 'ROSALÍA',
+    year: 2022,
+    packs: ['spanish'],
+    searchQuery: 'Rosalia Despecha',
+    titleAliases: ['Despecha'],
+    artistAliases: ['Rosalia'],
+  };
+
+  assert.equal(evaluateAnswer('title', 'despecha', rosalia), true);
+  assert.equal(evaluateAnswer('artist', 'rosalia', rosalia), true);
+  assert.equal(evaluateAnswer('before_2000', 'after', rosalia), true);
+  assert.equal(evaluateAnswer('before_2000', 'before', rosalia), false);
+});

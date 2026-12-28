@@ -1,0 +1,17 @@
+{
+  "name": "Hitster Bingo",
+  "short_name": "Hitster Bingo",
+  "description": "Juego de bingo musical multijugador para móviles",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0817",
+  "theme_color": "#0a0817",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
