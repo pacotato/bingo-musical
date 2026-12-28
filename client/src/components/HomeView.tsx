@@ -18,6 +18,7 @@ interface HomeViewProps {
   onCreateRoom: (playerName: string) => void;
   onJoinRoom: (roomCode: string, playerName: string) => void;
   onClearInvite: () => void;
+  onClearError: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -28,6 +29,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onCreateRoom,
   onJoinRoom,
   onClearInvite,
+  onClearError,
 }) => {
   const [name, setName] = useState(initialName);
   const [joinCode, setJoinCode] = useState(inviteRoomCode ?? '');
@@ -45,9 +47,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
     setMode('join');
     fetch(`/api/rooms/${encodeURIComponent(inviteRoomCode)}`)
       .then((r) => r.json())
-      .then((data: RoomInviteSummary) => setInviteInfo(data))
+      .then((data: RoomInviteSummary) => {
+        setInviteInfo(data);
+        if (!data.exists) {
+          setJoinCode('');
+        }
+      })
       .catch(() => setInviteInfo(null));
   }, [inviteRoomCode]);
+
+  const inviteExpired = Boolean(inviteRoomCode && inviteInfo && !inviteInfo.exists);
+  const showCodeInput = !inviteRoomCode || inviteExpired || Boolean(error);
 
   const trimmedName = name.trim();
   const canSubmitName = trimmedName.length >= 2 && !loading;
@@ -103,9 +113,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </span>
               </div>
             )}
-            {inviteInfo && !inviteInfo.exists && (
+            {inviteExpired && (
               <p className="mt-1 text-xs text-rose-300">
-                Esta sala ya no está activa.
+                Esta sala ya no está activa. Introduce otro código abajo o crea una nueva.
               </p>
             )}
           </div>
@@ -163,23 +173,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           ) : (
             <form onSubmit={handleJoin} className="space-y-3 pt-1">
-              {!inviteRoomCode && (
+              {showCodeInput && (
                 <div>
                   <label
                     htmlFor="roomCode"
                     className="mb-1.5 block text-xs font-medium text-white/60"
                   >
-                    Código de sala
+                    {inviteExpired ? 'Nuevo código de sala' : 'Código de sala'}
                   </label>
                   <input
                     id="roomCode"
                     type="text"
                     value={joinCode}
-                    onChange={(e) =>
-                      setJoinCode(
-                        e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
-                      )
-                    }
+                    onChange={(e) => {
+                      const cleaned = e.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, '');
+                      setJoinCode(cleaned);
+                      if (error) onClearError();
+                    }}
                     maxLength={6}
                     placeholder="ABCD"
                     autoCapitalize="characters"

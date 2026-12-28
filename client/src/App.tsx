@@ -46,11 +46,11 @@ export const App: React.FC = () => {
   const sessionToken = useMemo(() => getSessionToken(), []);
   const activeRoomCodeRef = useRef<string | null>(null);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, durationMs = 3000) => {
     setToast(msg);
     window.setTimeout(() => {
       setToast((curr) => (curr === msg ? null : curr));
-    }, 2800);
+    }, durationMs);
   }, []);
 
   // Audio state listeners
@@ -107,9 +107,16 @@ export const App: React.FC = () => {
       });
     };
 
+    const onRoomNotice = (payload: { message?: string }) => {
+      if (payload?.message) {
+        showToast(payload.message, 5000);
+      }
+    };
+
     socket.on('connect', tryReconnect);
     socket.on('room:state', onRoomState);
     socket.on('chat:message', onChatMessage);
+    socket.on('room:notice', onRoomNotice);
 
     if (socket.connected) {
       tryReconnect();
@@ -119,8 +126,9 @@ export const App: React.FC = () => {
       socket.off('connect', tryReconnect);
       socket.off('room:state', onRoomState);
       socket.off('chat:message', onChatMessage);
+      socket.off('room:notice', onRoomNotice);
     };
-  }, [sessionToken]);
+  }, [sessionToken, showToast]);
 
   const me = useMemo(
     () => room?.players.find((p) => p.id === myPlayerId) ?? null,
@@ -300,6 +308,7 @@ export const App: React.FC = () => {
             setError(null);
             window.history.replaceState({}, '', '/');
           }}
+          onClearError={() => setError(null)}
         />
       ) : room.phase === 'lobby' ? (
         <LobbyView
@@ -312,6 +321,9 @@ export const App: React.FC = () => {
           }
           onStartGame={() => emitAction('game:startRound')}
           onSendChat={(text) => emitAction('chat:send', { text })}
+          onTransferHost={(targetPlayerId) =>
+            emitAction('room:transferHost', { targetPlayerId })
+          }
           onLeave={handleLeave}
           onShareLink={handleShareLink}
           copied={copied}
@@ -334,6 +346,9 @@ export const App: React.FC = () => {
           onNextRound={() => emitAction('game:startRound')}
           onResetGame={() => emitAction('game:reset')}
           onSendChat={(text) => emitAction('chat:send', { text })}
+          onTransferHost={(targetPlayerId) =>
+            emitAction('room:transferHost', { targetPlayerId })
+          }
           onShareLink={handleShareLink}
           onLeave={handleLeave}
         />

@@ -27,6 +27,7 @@ import { evaluateAnswer } from '../utils/matcher.js';
 
 interface InternalPlayer {
   id: string;
+  joinSeq: number;
   sessionToken: string;
   socketId: string | null;
   name: string;
@@ -71,10 +72,12 @@ interface InternalRoom {
   winnerIds: string[];
   chatMessages: ChatMessage[];
   chatRateBuckets: Map<string, number[]>;
+  nextJoinSeq: number;
   lastActivityAt: number;
   spinTimer: NodeJS.Timeout | null;
   playTimer: NodeJS.Timeout | null;
   markTimer: NodeJS.Timeout | null;
+  hostDisconnectTimer: NodeJS.Timeout | null;
 }
 
 const DEFAULT_SETTINGS: RoomSettings = {
@@ -86,10 +89,11 @@ const DEFAULT_SETTINGS: RoomSettings = {
 
 const SPIN_DURATION_MS = 8000; // 4.8s roulette spin + 3.2s bold category reveal
 const MARK_DURATION_MS = 10000; // 10s window to pick a bingo cell after reveal
+const HOST_DISCONNECT_GRACE_MS = 4000; // 4s grace for quick refresh before auto-transferring host
 const MAX_CHAT_HISTORY = 100;
 const MAX_CHAT_LENGTH = 200;
-const CHAT_RATE_WINDOW_MS = 4000;
-const CHAT_RATE_MAX_MSGS = 5;
+const CHAT_RATE_WINDOW_MS = 5000;
+const CHAT_RATE_MAX_MSGS = 3;
 
 /**
  * Strips control characters, bidi spoofing characters, collapses whitespace/newlines,
@@ -151,6 +155,21 @@ export class RoomManager {
       clearTimeout(room.markTimer);
       room.markTimer = null;
     }
+    if (room.hostDisconnectTimer) {
+      clearTimeout(room.hostDisconnectTimer);
+      room.hostDisconnectTimer = null;
+    }
+  }
+
+  private pickNextHost(room: InternalRoom, excludePlayerId?: string): InternalPlayer | null {
+    const candidates = Array.from(room.players.values())
+      .filter((p) => p.connected && p.id !== excludePlayerId)
+      .sort((a, b) => a.joinSeq - b.joinSeq);
+    return candidates[0] ?? null;
+  }
+
+  private emitRoomNotice(room: InternalRoom, message: string): void {
+    this.io.to(room.code).emit('room:notice', { message });
   }
 
   private generateRoomCode(): string {
@@ -342,6 +361,7 @@ export class RoomManager {
 
     const hostPlayer: InternalPlayer = {
       id: playerId,
+      joinSeq: 1,
       sessionToken,
       socketId,
       name: cleanName,
@@ -364,10 +384,12 @@ export class RoomManager {
       winnerIds: [],
       chatMessages: [],
       chatRateBuckets: new Map(),
+      nextJoinSeq: 2,
       lastActivityAt: Date.now(),
       spinTimer: null,
       playTimer: null,
       markTimer: null,
+      hostDisconnectTimer: null,
     };
 
     this.rooms.set(code, room);
@@ -404,6 +426,11 @@ export class RoomManager {
       }
       existingBySession.socketId = socketId;
       existingBySession.connected = true;
+      if (existingBySession.isHost && room.hostDisconnectTimer) {
+        clearTimeout(room.hostDisconnectTimer);
+        room.hostDisconnectTimer = null;
+      }
+      this.ensureConnectedHost(room);
       this.socketIndex.set(socketId, { roomCode: code, playerId: existingBySession.id });
       this.io.sockets.sockets.get(socketId)?.join(code);
       this.broadcastRoom(room);
@@ -447,8 +474,10 @@ export class RoomManager {
       restored.socketId = socketId;
       restored.name = cleanName;
       restored.connected = true;
-      restored.isHost = room.players.size === 0;
+      restored.joinSeq = room.nextJoinSeq++;
+      restored.isHost = false;
       room.players.set(restored.id, restored);
+      this.ensureConnectedHost(room);
       this.socketIndex.set(socketId, { roomCode: code, playerId: restored.id });
       this.io.sockets.sockets.get(socketId)?.join(code);
 
@@ -464,10 +493,11 @@ export class RoomManager {
     const playerId = crypto.randomUUID();
     const newPlayer: InternalPlayer = {
       id: playerId,
+      joinSeq: room.nextJoinSeq++,
       sessionToken,
       socketId,
       name: cleanName,
-      isHost: room.players.size === 0,
+      isHost: false,
       connected: true,
       card: generateBalancedBingoCard(this.getActiveCategories(room)),
       winningLine: null,
@@ -475,6 +505,7 @@ export class RoomManager {
     };
 
     room.players.set(playerId, newPlayer);
+    this.ensureConnectedHost(room);
     this.socketIndex.set(socketId, { roomCode: code, playerId });
     this.io.sockets.sockets.get(socketId)?.join(code);
 
@@ -504,6 +535,11 @@ export class RoomManager {
     }
     existing.socketId = socketId;
     existing.connected = true;
+    if (existing.isHost && room.hostDisconnectTimer) {
+      clearTimeout(room.hostDisconnectTimer);
+      room.hostDisconnectTimer = null;
+    }
+    this.ensureConnectedHost(room);
     this.socketIndex.set(socketId, { roomCode: code, playerId: existing.id });
     this.io.sockets.sockets.get(socketId)?.join(code);
 
@@ -971,6 +1007,65 @@ export class RoomManager {
     return { ok: true };
   }
 
+  private ensureConnectedHost(room: InternalRoom): void {
+    const activeHost = Array.from(room.players.values()).find(
+      (p) => p.isHost && p.connected
+    );
+    if (activeHost) return;
+
+    const currentHost = Array.from(room.players.values()).find((p) => p.isHost);
+    // If host is currently within short disconnect grace period, let the timer handle it
+    if (currentHost && room.hostDisconnectTimer) return;
+
+    const nextHost = this.pickNextHost(room);
+    if (!nextHost) return;
+
+    for (const p of room.players.values()) p.isHost = false;
+    nextHost.isHost = true;
+    if (currentHost && currentHost.id !== nextHost.id) {
+      this.emitRoomNotice(
+        room,
+        `👑 ${currentHost.name} está desconectado. ${nextHost.name} es ahora el anfitrión.`
+      );
+    }
+  }
+
+  public transferHost(socketId: string, targetPlayerId: string): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const currentHost = room.players.get(ref.playerId);
+    if (!currentHost?.isHost) {
+      return { ok: false, error: 'Solo el anfitrión actual puede ceder el mando.' };
+    }
+
+    const target = room.players.get(targetPlayerId);
+    if (!target || target.id === currentHost.id) {
+      return { ok: false, error: 'Selecciona otro jugador válido.' };
+    }
+    if (!target.connected) {
+      return { ok: false, error: 'Ese jugador está desconectado.' };
+    }
+
+    if (room.hostDisconnectTimer) {
+      clearTimeout(room.hostDisconnectTimer);
+      room.hostDisconnectTimer = null;
+    }
+
+    currentHost.isHost = false;
+    target.isHost = true;
+
+    this.broadcastRoom(room);
+    this.emitRoomNotice(
+      room,
+      `👑 ${currentHost.name} ha cedido el mando a ${target.name}.`
+    );
+    return { ok: true };
+  }
+
   public leaveRoom(socketId: string): void {
     const ref = this.socketIndex.get(socketId);
     if (!ref) return;
@@ -981,6 +1076,9 @@ export class RoomManager {
 
     const player = room.players.get(ref.playerId);
     if (!player) return;
+
+    const wasHost = player.isHost;
+    const leavingName = player.name;
 
     this.io.sockets.sockets.get(socketId)?.leave(room.code);
     room.players.delete(player.id);
@@ -999,11 +1097,21 @@ export class RoomManager {
       return;
     }
 
-    if (player.isHost || !Array.from(room.players.values()).some((p) => p.isHost)) {
+    if (wasHost || !Array.from(room.players.values()).some((p) => p.isHost)) {
+      if (room.hostDisconnectTimer) {
+        clearTimeout(room.hostDisconnectTimer);
+        room.hostDisconnectTimer = null;
+      }
       const nextHost =
-        Array.from(room.players.values()).find((p) => p.connected) ??
-        Array.from(room.players.values())[0];
-      if (nextHost) nextHost.isHost = true;
+        this.pickNextHost(room) ??
+        Array.from(room.players.values()).sort((a, b) => a.joinSeq - b.joinSeq)[0];
+      if (nextHost) {
+        nextHost.isHost = true;
+        this.emitRoomNotice(
+          room,
+          `👑 ${leavingName} salió de la sala. ${nextHost.name} es ahora el anfitrión.`
+        );
+      }
     }
 
     this.broadcastRoom(room);
@@ -1022,6 +1130,32 @@ export class RoomManager {
 
     player.connected = false;
     player.socketId = null;
+
+    if (player.isHost) {
+      if (room.hostDisconnectTimer) {
+        clearTimeout(room.hostDisconnectTimer);
+      }
+      const disconnectedHostId = player.id;
+      const disconnectedHostName = player.name;
+
+      room.hostDisconnectTimer = setTimeout(() => {
+        room.hostDisconnectTimer = null;
+        const hostStillHere = room.players.get(disconnectedHostId);
+        if (!hostStillHere || hostStillHere.connected || !hostStillHere.isHost) {
+          return;
+        }
+        const nextHost = this.pickNextHost(room, disconnectedHostId);
+        if (!nextHost) return;
+
+        hostStillHere.isHost = false;
+        nextHost.isHost = true;
+        this.broadcastRoom(room);
+        this.emitRoomNotice(
+          room,
+          `👑 ${disconnectedHostName} se ha desconectado. ${nextHost.name} es ahora el anfitrión.`
+        );
+      }, HOST_DISCONNECT_GRACE_MS);
+    }
 
     this.broadcastRoom(room);
   }

@@ -231,6 +231,20 @@ io.on('connection', (socket) => {
     }
   );
 
+  socket.on(
+    'room:transferHost',
+    (
+      payload: { targetPlayerId?: string },
+      cb?: (res: RoomActionResult) => void
+    ) => {
+      const result = roomManager.transferHost(
+        socket.id,
+        payload?.targetPlayerId ?? ''
+      );
+      cb?.(result);
+    }
+  );
+
   socket.on('room:leave', () => {
     roomManager.leaveRoom(socket.id);
   });

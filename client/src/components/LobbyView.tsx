@@ -27,6 +27,7 @@ import {
 import { BingoBoard } from './BingoBoard';
 import { AboutBadge } from './AboutBadge';
 import { RoomChat } from './RoomChat';
+import { TransferHostModal } from './TransferHostModal';
 import { audioController } from '../lib/audioPlayer';
 
 interface LobbyViewProps {
@@ -37,6 +38,7 @@ interface LobbyViewProps {
   onUpdateSettings: (partial: Partial<RoomSettings>) => void;
   onStartGame: () => void;
   onSendChat: (text: string) => void;
+  onTransferHost: (targetPlayerId: string) => void;
   onLeave: () => void;
   onShareLink: () => void;
   copied: boolean;
@@ -50,6 +52,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onUpdateSettings,
   onStartGame,
   onSendChat,
+  onTransferHost,
   onLeave,
   onShareLink,
   copied,
@@ -57,6 +60,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [packCounts, setPackCounts] = useState<Record<string, number>>({});
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showCardPreview, setShowCardPreview] = useState(false);
+  const [showTransferModal, setShowTransferModal] = useState(false);
+
+  const canTransferHost =
+    me.isHost && room.players.some((p) => p.id !== me.id && p.connected);
 
   useEffect(() => {
     fetch('/api/packs')
@@ -115,6 +122,18 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 </>
               )}
             </button>
+
+            {canTransferHost && (
+              <button
+                type="button"
+                onClick={() => setShowTransferModal(true)}
+                aria-label="Ceder anfitrión"
+                title="Ceder anfitrión"
+                className="rounded-xl bg-amber-500/15 p-2 text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25 transition"
+              >
+                <Crown className="h-4 w-4" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -444,6 +463,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           )}
         </div>
       </div>
+      <TransferHostModal
+        open={showTransferModal}
+        players={room.players}
+        myPlayerId={me.id}
+        onSelectPlayer={onTransferHost}
+        onClose={() => setShowTransferModal(false)}
+      />
     </div>
   );
 };
