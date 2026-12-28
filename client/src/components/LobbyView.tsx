@@ -21,7 +21,7 @@ import {
   type PlayerPublic,
   type RoomPublicState,
   type RoomSettings,
-} from '@hitster/shared';
+} from '@bingo-musical/shared';
 import { BingoBoard } from './BingoBoard';
 import { audioController } from '../lib/audioPlayer';
 
@@ -98,21 +98,22 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+              aria-label={muted ? 'Desmutear sonido' : 'Mutear sonido'}
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition active:scale-95 ${
                 muted
-                  ? 'border-white/15 bg-white/5 text-white/60'
-                  : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                  : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10'
               }`}
             >
               {muted ? (
                 <>
-                  <VolumeX className="h-4 w-4" />
-                  <span>Silencio</span>
+                  <Volume2 className="h-4 w-4" />
+                  <span>Desmutear</span>
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-4 w-4" />
-                  <span>Sonido</span>
+                  <VolumeX className="h-4 w-4" />
+                  <span>Mutear</span>
                 </>
               )}
             </button>
@@ -208,7 +209,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-xs font-bold uppercase tracking-wider text-white/70">
-                Modo de tablero (Hitster Bingo)
+                Modo de tablero
               </h2>
               {!me.isHost && (
                 <span className="text-[11px] text-white/40">Configurado por GM</span>

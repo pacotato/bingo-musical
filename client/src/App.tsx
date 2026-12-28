@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { RoomActionResult, RoomPublicState, RoomSettings } from '@hitster/shared';
+import type { RoomActionResult, RoomPublicState, RoomSettings } from '@bingo-musical/shared';
 import {
   getLastRoomCode,
   getSavedPlayerName,
@@ -119,27 +119,29 @@ export const App: React.FC = () => {
     audioController.setMuted(shouldMute);
   }, [room?.settings.audioMode, me?.isHost, userTouchedMute]);
 
-  // Trigger audio playback when entering playing phase
+  // Trigger audio playback, roulette music, and bingo fanfare per game phase
   const playingAudioUrl =
     room?.phase === 'playing' ? room.currentRound?.audioUrl ?? null : null;
   const playStartedAt = room?.currentRound?.playStartedAt ?? null;
+  const currentRoundNumber = room?.currentRound?.roundNumber ?? 0;
 
   useEffect(() => {
-    if (room?.phase === 'playing' && playingAudioUrl) {
+    if (room?.phase === 'spinning') {
+      audioController.stop();
+      audioController.playRouletteMusic();
+    } else if (room?.phase === 'playing' && playingAudioUrl) {
       const nowServer = Date.now() + serverTimeOffsetMs;
       const elapsedSec = playStartedAt ? Math.max(0, (nowServer - playStartedAt) / 1000) : 0;
       audioController.playTrack(playingAudioUrl, elapsedSec);
-    } else if (
-      room?.phase === 'spinning' ||
-      room?.phase === 'lobby' ||
-      room?.phase === 'finished' ||
-      !room
-    ) {
+    } else if (room?.phase === 'finished') {
+      audioController.stop();
+      audioController.playBingoFanfare();
+    } else if (room?.phase === 'lobby' || !room) {
       audioController.stop();
     } else if (room?.phase === 'reveal') {
       audioController.pause();
     }
-  }, [room?.phase, playingAudioUrl, playStartedAt, serverTimeOffsetMs]);
+  }, [room?.phase, currentRoundNumber, playingAudioUrl, playStartedAt, serverTimeOffsetMs]);
 
   const handleToggleMute = useCallback(() => {
     audioController.unlock();
@@ -225,12 +227,12 @@ export const App: React.FC = () => {
   const handleShareLink = useCallback(async () => {
     if (!room) return;
     const shareUrl = `${window.location.origin}/room/${room.code}`;
-    const shareText = `¡Únete a mi partida de Hitster Bingo! 🪩🎵 Sala: ${room.code}`;
+    const shareText = `¡Únete a mi partida de Bingo Musical! 🪩🎵 Sala: ${room.code}`;
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: 'Hitster Bingo',
+          title: 'Bingo Musical',
           text: shareText,
           url: shareUrl,
         });

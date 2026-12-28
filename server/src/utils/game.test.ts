@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODE_CATEGORIES } from '@hitster/shared';
+import { MODE_CATEGORIES } from '@bingo-musical/shared';
 import {
   findWinningLine,
   generateBalancedBingoCard,

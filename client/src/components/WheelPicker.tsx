@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
 interface DrumColumnProps {
@@ -11,6 +11,8 @@ interface DrumColumnProps {
 }
 
 const ITEM_HEIGHT = 48;
+const COPIES = 5;
+const CENTER_COPY = 2;
 
 const DrumColumn: React.FC<DrumColumnProps> = ({
   options,
@@ -21,50 +23,137 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
   ariaLabel,
 }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const scrollTimerRef = useRef<number | null>(null);
+  const settleTimerRef = useRef<number | null>(null);
+  const programmaticTimerRef = useRef<number | null>(null);
   const isProgrammaticRef = useRef(false);
 
+  const count = options.length;
   const selectedIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value)
   );
 
-  // Keep scroll position synced when value changes externally (or options shrink)
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const targetTop = selectedIndex * ITEM_HEIGHT;
-    if (Math.abs(el.scrollTop - targetTop) > 2) {
-      isProgrammaticRef.current = true;
-      el.scrollTo({ top: targetTop, behavior: 'smooth' });
-      window.setTimeout(() => {
-        isProgrammaticRef.current = false;
-      }, 220);
-    }
-  }, [selectedIndex, options.length]);
-
-  const handleScroll = () => {
-    if (isProgrammaticRef.current) return;
-    if (scrollTimerRef.current) window.clearTimeout(scrollTimerRef.current);
-    scrollTimerRef.current = window.setTimeout(() => {
-      const el = scrollRef.current;
-      if (!el) return;
-      const idx = Math.round(el.scrollTop / ITEM_HEIGHT);
-      const clamped = Math.max(0, Math.min(options.length - 1, idx));
-      if (options[clamped] && options[clamped].value !== value) {
-        onChange(options[clamped].value);
+  // Repeat options 5 times so scrolling can seamlessly wrap around infinitely
+  const repeatedItems = useMemo(() => {
+    const list: Array<{ key: string; copy: number; optIdx: number; value: number; label: string }> = [];
+    for (let copy = 0; copy < COPIES; copy++) {
+      for (let optIdx = 0; optIdx < count; optIdx++) {
+        const opt = options[optIdx];
+        list.push({
+          key: `${copy}-${opt.value}`,
+          copy,
+          optIdx,
+          value: opt.value,
+          label: opt.label,
+        });
       }
-    }, 65);
+    }
+    return list;
+  }, [options, count]);
+
+  const setProgrammaticGuard = (ms: number) => {
+    isProgrammaticRef.current = true;
+    if (programmaticTimerRef.current) window.clearTimeout(programmaticTimerRef.current);
+    programmaticTimerRef.current = window.setTimeout(() => {
+      isProgrammaticRef.current = false;
+    }, ms);
   };
 
-  const step = (delta: number) => {
-    const nextIdx = Math.max(
-      0,
-      Math.min(options.length - 1, selectedIndex + delta)
-    );
-    if (options[nextIdx]) {
-      onChange(options[nextIdx].value);
+  // Position in the center copy on mount or when options length changes
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || count === 0) return;
+    const centerTop = (CENTER_COPY * count + selectedIndex) * ITEM_HEIGHT;
+    setProgrammaticGuard(80);
+    el.scrollTop = centerTop;
+  }, [count]);
+
+  // Sync scroll position if `value` changes externally (e.g. reset on new round or button tap)
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || count === 0) return;
+    const currentRawIdx = Math.round(el.scrollTop / ITEM_HEIGHT);
+    const currentOptIdx = ((currentRawIdx % count) + count) % count;
+    if (currentOptIdx === selectedIndex) return;
+
+    // Pick shortest circular step from currentRawIdx to selectedIndex
+    let delta = selectedIndex - currentOptIdx;
+    if (delta > count / 2) delta -= count;
+    if (delta < -count / 2) delta += count;
+
+    const targetRawIdx = currentRawIdx + delta;
+    const targetTop = targetRawIdx * ITEM_HEIGHT;
+
+    setProgrammaticGuard(240);
+    el.scrollTo({ top: targetTop, behavior: 'smooth' });
+
+    // Re-center silently after smooth scroll finishes
+    window.setTimeout(() => {
+      const node = scrollRef.current;
+      if (!node) return;
+      const centeredTop = (CENTER_COPY * count + selectedIndex) * ITEM_HEIGHT;
+      if (Math.abs(node.scrollTop - centeredTop) > 2) {
+        setProgrammaticGuard(60);
+        node.scrollTop = centeredTop;
+      }
+    }, 250);
+  }, [selectedIndex, count]);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el || count === 0 || isProgrammaticRef.current) return;
+
+    const cyclePx = count * ITEM_HEIGHT;
+    // Keep user safely away from top/bottom hard edges while dragging continuously
+    if (el.scrollTop < cyclePx * 0.75) {
+      setProgrammaticGuard(40);
+      el.scrollTop += cyclePx * 2;
+    } else if (el.scrollTop > cyclePx * (COPIES - 1.75)) {
+      setProgrammaticGuard(40);
+      el.scrollTop -= cyclePx * 2;
     }
+
+    if (settleTimerRef.current) window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = window.setTimeout(() => {
+      const node = scrollRef.current;
+      if (!node) return;
+      const rawIdx = Math.round(node.scrollTop / ITEM_HEIGHT);
+      const wrappedIdx = ((rawIdx % count) + count) % count;
+
+      // Silently recenter to the middle copy so subsequent spins always have room
+      const centerTop = (CENTER_COPY * count + wrappedIdx) * ITEM_HEIGHT;
+      if (Math.abs(node.scrollTop - centerTop) > 1) {
+        setProgrammaticGuard(60);
+        node.scrollTop = centerTop;
+      }
+
+      if (options[wrappedIdx] && options[wrappedIdx].value !== value) {
+        onChange(options[wrappedIdx].value);
+      }
+    }, 85);
+  };
+
+  // Infinite circular step for chevron buttons (0 -> 9 and 9 -> 0)
+  const step = (delta: number) => {
+    if (count === 0) return;
+    const nextIdx = (selectedIndex + delta + count) % count;
+    const el = scrollRef.current;
+
+    if (el) {
+      const currentRawIdx = Math.round(el.scrollTop / ITEM_HEIGHT);
+      const targetRawIdx = currentRawIdx + delta;
+      setProgrammaticGuard(220);
+      el.scrollTo({ top: targetRawIdx * ITEM_HEIGHT, behavior: 'smooth' });
+
+      window.setTimeout(() => {
+        const node = scrollRef.current;
+        if (!node) return;
+        setProgrammaticGuard(50);
+        node.scrollTop = (CENTER_COPY * count + nextIdx) * ITEM_HEIGHT;
+      }, 220);
+    }
+
+    onChange(options[nextIdx].value);
   };
 
   return (
@@ -72,9 +161,8 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
       <button
         type="button"
         onClick={() => step(-1)}
-        disabled={selectedIndex <= 0}
-        aria-label={`Subir ${ariaLabel}`}
-        className="flex h-9 w-full items-center justify-center rounded-t-xl bg-white/5 text-white/70 active:bg-white/15 disabled:opacity-25 transition"
+        aria-label={`Anterior ${ariaLabel}`}
+        className="flex h-9 w-full items-center justify-center rounded-t-xl bg-white/5 text-white/80 active:bg-white/20 hover:bg-white/10 transition"
       >
         <ChevronUp className="h-5 w-5" />
       </button>
@@ -96,20 +184,20 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
           className="no-scrollbar h-full w-full overflow-y-auto snap-y snap-mandatory"
           style={{ paddingTop: ITEM_HEIGHT, paddingBottom: ITEM_HEIGHT }}
         >
-          {options.map((opt) => {
-            const active = opt.value === value;
+          {repeatedItems.map((item) => {
+            const active = item.value === value;
             return (
               <button
-                key={opt.value}
+                key={item.key}
                 type="button"
-                onClick={() => onChange(opt.value)}
+                onClick={() => onChange(item.value)}
                 className={`flex h-[48px] w-full snap-center items-center justify-center font-mono font-bold transition-all ${
                   active
                     ? 'text-2xl text-white scale-105'
                     : 'text-lg text-white/35 scale-95'
                 }`}
               >
-                {opt.label}
+                {item.label}
               </button>
             );
           })}
@@ -119,9 +207,8 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
       <button
         type="button"
         onClick={() => step(1)}
-        disabled={selectedIndex >= options.length - 1}
-        aria-label={`Bajar ${ariaLabel}`}
-        className="flex h-9 w-full items-center justify-center rounded-b-xl bg-white/5 text-white/70 active:bg-white/15 disabled:opacity-25 transition"
+        aria-label={`Siguiente ${ariaLabel}`}
+        className="flex h-9 w-full items-center justify-center rounded-b-xl bg-white/5 text-white/80 active:bg-white/20 hover:bg-white/10 transition"
       >
         <ChevronDown className="h-5 w-5" />
       </button>
@@ -148,23 +235,28 @@ export const YearWheelPicker: React.FC<YearWheelPickerProps> = ({
   const decadeDigit = Math.floor((clampedYear % 100) / 10); // 0..9
   const unitDigit = clampedYear % 10; // 0..9
 
-  const centuryOptions = [
-    { value: 19, label: '19' },
-    { value: 20, label: '20' },
-  ];
+  const centuryOptions = useMemo(
+    () => [
+      { value: 19, label: '19' },
+      { value: 20, label: '20' },
+    ],
+    []
+  );
 
-  const decadeDigits =
-    century === 19 ? [5, 6, 7, 8, 9] : [0, 1, 2];
-  const decadeOptions = decadeDigits.map((d) => ({
-    value: d,
-    label: String(d),
-  }));
+  const decadeOptions = useMemo(() => {
+    const digits = century === 19 ? [5, 6, 7, 8, 9] : [0, 1, 2];
+    return digits.map((d) => ({ value: d, label: String(d) }));
+  }, [century]);
 
   const maxUnit = century === 20 && decadeDigit === 2 ? 6 : 9;
-  const unitOptions = Array.from({ length: maxUnit + 1 }, (_, i) => ({
-    value: i,
-    label: String(i),
-  }));
+  const unitOptions = useMemo(
+    () =>
+      Array.from({ length: maxUnit + 1 }, (_, i) => ({
+        value: i,
+        label: String(i),
+      })),
+    [maxUnit]
+  );
 
   const updateParts = (nextCentury: number, nextDecade: number, nextUnit: number) => {
     let d = nextDecade;
@@ -205,7 +297,7 @@ export const YearWheelPicker: React.FC<YearWheelPickerProps> = ({
         />
       </div>
       <div className="text-xs text-white/50">
-        Desliza cada rueda o pulsa las flechas · Año seleccionado:{' '}
+        Ruedas circulares · Año seleccionado:{' '}
         <span className="font-mono font-bold text-white">{clampedYear}</span>
       </div>
     </div>
@@ -225,10 +317,10 @@ export const DecadeWheelPicker: React.FC<DecadeWheelPickerProps> = ({
   onChange,
   accentColor = '#8b5cf6',
 }) => {
-  const options = DECADES.map((d) => ({
-    value: d,
-    label: `${d}s`,
-  }));
+  const options = useMemo(
+    () => DECADES.map((d) => ({ value: d, label: `${d}s` })),
+    []
+  );
 
   const normalized = DECADES.includes(decade) ? decade : 1990;
 

@@ -11,7 +11,7 @@ import {
   type JoinRoomPayload,
   type RoomActionResult,
   type RoomSettings,
-} from '@hitster/shared';
+} from '@bingo-musical/shared';
 import { SONG_BY_ID, SONGS } from './data/songs.js';
 import { clearMediaCacheEntry, resolveSongMedia } from './services/musicResolver.js';
 import { RoomManager } from './game/RoomManager.js';
@@ -73,7 +73,7 @@ app.get('/api/audio/:songId', async (req, res) => {
 
   const fetchUpstream = async (previewUrl: string) => {
     const headers: Record<string, string> = {
-      'User-Agent': 'HitsterBingo/1.0',
+      'User-Agent': 'BingoMusical/1.0',
     };
     if (req.headers.range) {
       headers.Range = req.headers.range;
@@ -250,5 +250,5 @@ if (clientDistDir) {
 }
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`🎵 Hitster Bingo server listening on http://0.0.0.0:${PORT}`);
+  console.log(`🎵 Bingo Musical server listening on http://0.0.0.0:${PORT}`);
 });

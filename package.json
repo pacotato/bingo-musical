@@ -1,8 +1,8 @@
 {
-  "name": "hitster-bingo",
+  "name": "bingo-musical",
   "version": "1.0.0",
   "private": true,
-  "description": "Hitster Bingo - Juego de bingo musical multijugador para móviles",
+  "description": "Bingo Musical - Juego de bingo musical multijugador para móviles",
   "engines": {
     "node": ">=20.0.0"
   },

@@ -1,6 +1,6 @@
 {
-  "name": "Hitster Bingo",
-  "short_name": "Hitster Bingo",
+  "name": "Bingo Musical",
+  "short_name": "Bingo Musical",
   "description": "Juego de bingo musical multijugador para móviles",
   "start_url": "/",
   "display": "standalone",

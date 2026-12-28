@@ -1,4 +1,4 @@
-import type { BingoCard, BingoCell, CategoryId, WinningLine } from '@hitster/shared';
+import type { BingoCard, BingoCell, CategoryId, WinningLine } from '@bingo-musical/shared';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];

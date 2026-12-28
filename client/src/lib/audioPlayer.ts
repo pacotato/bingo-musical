@@ -1,9 +1,13 @@
 /**
- * Mobile-friendly audio controller for Hitster Bingo.
- * Handles iOS/Android autoplay unlock, mute/unmute, and synced round playback.
+ * Mobile-friendly audio controller for Bingo Musical.
+ * Handles iOS/Android autoplay unlock, mute/unmute, synced round playback,
+ * and synthesized Web Audio API roulette music & celebration effects.
  */
 class AudioController {
   private audio: HTMLAudioElement;
+  private audioCtx: AudioContext | null = null;
+  private rouletteTimers: number[] = [];
+  private rouletteActiveNodes: AudioNode[] = [];
   private muted = false;
   private unlocked = false;
   private currentSrc: string | null = null;
@@ -43,6 +47,22 @@ class AudioController {
     }
   }
 
+  private ensureAudioContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!Ctx) return null;
+    if (!this.audioCtx) {
+      this.audioCtx = new Ctx();
+    }
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
+    return this.audioCtx;
+  }
+
   public onBlockedChange(cb: (blocked: boolean) => void): () => void {
     this.blockedListeners.add(cb);
     cb(this.isBlockedState);
@@ -59,9 +79,9 @@ class AudioController {
    * Must be called inside a user gesture (tap/click) to unlock iOS Safari audio.
    */
   public unlock(): void {
+    this.ensureAudioContext();
     if (this.unlocked) return;
     this.unlocked = true;
-    // Play a tiny silent wav data URI to unlock audio element on iOS/Android
     const prevSrc = this.audio.src;
     if (!prevSrc) {
       this.audio.src =
@@ -83,11 +103,11 @@ class AudioController {
   public setMuted(muted: boolean): void {
     this.muted = muted;
     this.audio.muted = muted;
-    if (!muted && this.currentSrc && this.audio.paused) {
-      this.tryPlay();
-    }
     if (muted) {
+      this.stopRouletteMusic();
       this.setBlocked(false);
+    } else if (this.currentSrc && this.audio.paused) {
+      this.tryPlay();
     }
   }
 
@@ -96,6 +116,7 @@ class AudioController {
   }
 
   public playTrack(url: string, offsetSeconds = 0): void {
+    this.stopRouletteMusic();
     const isSame = this.currentSrc === url;
     this.currentSrc = url;
     this.audio.muted = this.muted;
@@ -140,6 +161,7 @@ class AudioController {
   }
 
   public stop(): void {
+    this.stopRouletteMusic();
     this.currentSrc = null;
     this.audio.pause();
     this.audio.currentTime = 0;
@@ -147,6 +169,7 @@ class AudioController {
   }
 
   public pause(): void {
+    this.stopRouletteMusic();
     this.audio.pause();
   }
 
@@ -160,6 +183,160 @@ class AudioController {
       .catch(() => {
         this.setBlocked(true);
       });
+  }
+
+  /**
+   * Upbeat disco gameshow jingle + decelerating wheel ticks + landing fanfare (~3.1s).
+   * Synthesized cleanly via Web Audio API with zero network delay.
+   */
+  public playRouletteMusic(): void {
+    this.stopRouletteMusic();
+    if (this.muted) return;
+
+    const ctx = this.ensureAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.03;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.22, now);
+    master.connect(ctx.destination);
+    this.rouletteActiveNodes.push(master);
+
+    // Cheerful funky disco arpeggio notes (Hz) across ~2.75s (16 steps @ 165ms)
+    const melody = [
+      523.25, 659.25, 783.99, 1046.5, // C5 E5 G5 C6
+      587.33, 698.46, 880.0, 1174.66, // D5 F5 A5 D6
+      659.25, 783.99, 987.77, 1318.51, // E5 G5 B5 E6
+      783.99, 987.77, 1174.66, 1567.98, // G5 B5 D6 G6
+    ];
+    const bass = [
+      130.81, 130.81, 196.0, 130.81,
+      146.83, 146.83, 220.0, 146.83,
+      164.81, 164.81, 246.94, 164.81,
+      196.0, 196.0, 246.94, 196.0,
+    ];
+
+    const stepSec = 0.165;
+    melody.forEach((freq, i) => {
+      const t = now + i * stepSec;
+
+      // Bright synth pluck
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.32, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + stepSec * 0.88);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(t);
+      osc.stop(t + stepSec);
+      this.rouletteActiveNodes.push(osc, gain);
+
+      // Bouncy disco bass on every 2nd step
+      if (i % 2 === 0) {
+        const bOsc = ctx.createOscillator();
+        const bGain = ctx.createGain();
+        bOsc.type = 'sine';
+        bOsc.frequency.setValueAtTime(bass[i], t);
+        bGain.gain.setValueAtTime(0.001, t);
+        bGain.gain.linearRampToValueAtTime(0.4, t + 0.015);
+        bGain.gain.exponentialRampToValueAtTime(0.001, t + stepSec * 1.4);
+        bOsc.connect(bGain);
+        bGain.connect(master);
+        bOsc.start(t);
+        bOsc.stop(t + stepSec * 1.5);
+        this.rouletteActiveNodes.push(bOsc, bGain);
+      }
+    });
+
+    // Decelerating roulette peg clicks synced to the wheel's 2.9s spin curve
+    const tickTimes = [
+      0.06, 0.13, 0.2, 0.28, 0.37, 0.47, 0.58, 0.7, 0.84,
+      1.0, 1.18, 1.38, 1.62, 1.9, 2.22, 2.58,
+    ];
+    tickTimes.forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(900 + (idx % 2) * 260, t);
+      osc.frequency.exponentialRampToValueAtTime(280, t + 0.025);
+      g.gain.setValueAtTime(0.16, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.035);
+      this.rouletteActiveNodes.push(osc, g);
+    });
+
+    // Celebratory "Ta-da!" landing chord at 2.85s
+    const landTime = now + 2.85;
+    const chord = [523.25, 659.25, 783.99, 1046.5];
+    chord.forEach((freq, idx) => {
+      const t = landTime + idx * 0.03;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.28, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.48);
+      this.rouletteActiveNodes.push(osc, g);
+    });
+
+    const cleanupId = window.setTimeout(() => {
+      this.rouletteActiveNodes = [];
+    }, 3600);
+    this.rouletteTimers.push(cleanupId);
+  }
+
+  public stopRouletteMusic(): void {
+    for (const id of this.rouletteTimers) {
+      window.clearTimeout(id);
+    }
+    this.rouletteTimers = [];
+
+    for (const node of this.rouletteActiveNodes) {
+      try {
+        if ('stop' in node && typeof (node as OscillatorNode).stop === 'function') {
+          (node as OscillatorNode).stop();
+        }
+        node.disconnect();
+      } catch {
+        // already stopped
+      }
+    }
+    this.rouletteActiveNodes = [];
+  }
+
+  public playBingoFanfare(): void {
+    if (this.muted) return;
+    const ctx = this.ensureAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.02;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.09;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.58);
+    });
   }
 }
 

@@ -13,7 +13,7 @@ import {
   type RoomSettings,
   type RoundPublicState,
   type WinningLine,
-} from '@hitster/shared';
+} from '@bingo-musical/shared';
 import { getSongsForPacks, type SongEntry } from '../data/songs.js';
 import { resolveSongMedia } from '../services/musicResolver.js';
 import {

@@ -4,7 +4,7 @@ import {
   MODE_CATEGORIES,
   type CategoryId,
   type DifficultyMode,
-} from '@hitster/shared';
+} from '@bingo-musical/shared';
 
 interface CategoryRouletteProps {
   difficulty: DifficultyMode;

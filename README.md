@@ -1,14 +1,14 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Hitster Bingo 🪩🎵
+# Bingo Musical 🪩🎵
 
-Clon web móvil (PWA) del juego de mesa **Hitster Bingo**, diseñado para jugar con amigos cada uno desde su móvil sin instalar nada ni iniciar sesión.
+Juego web móvil (PWA) de bingo musical multijugador, diseñado para jugar con amigos cada uno desde su móvil sin instalar nada ni iniciar sesión.
 
 ## Características principales
 
 - **Sin registro ni descargas:** Entra con un apodo único por sala, crea una sala y comparte el enlace directo por WhatsApp / Telegram.
 - **Unión a mitad de partida:** Los amigos pueden sumarse incluso si la partida ya ha empezado.
-- **Modos de dificultad (Hitster Bingo):**
+- **Modos de dificultad:**
   - **Modo Experto (Cara B):** Título, Artista/Grupo, Año exacto, Año ±3 y Década.
   - **Modo Fácil (Cara A):** Artista/Grupo, ¿Antes del 2000?, Año ±4, Año ±2 y Década.
 - **5 packs temáticos combinables:** 🌍 Hits Internacionales, 🇪🇸 Éxitos en Español, 🎸 Rock & Himnos, 🎮 Videojuegos y 🎬 Cine & Series (más de 200 canciones con años originales verificados).

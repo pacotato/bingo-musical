@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: pacotato-hitster-bingo
+    name: pacotato-bingo-musical
     runtime: node
     plan: free
     region: frankfurt

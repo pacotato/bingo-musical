@@ -77,7 +77,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           </div>
           <h1 className="text-4xl font-black tracking-tight bg-gradient-to-r from-pink-400 via-amber-200 to-cyan-300 bg-clip-text text-transparent">
-            HITSTER BINGO
+            BINGO MUSICAL
           </h1>
           <p className="mt-1.5 text-sm text-white/65">
             Escucha, adivina y haz línea antes que tus amigos

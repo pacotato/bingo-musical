@@ -9,7 +9,6 @@ import {
   LogOut,
   Music2,
   RotateCcw,
-  Send,
   Share2,
   Trophy,
   Volume2,
@@ -20,7 +19,7 @@ import {
   CATEGORIES,
   type PlayerPublic,
   type RoomPublicState,
-} from '@hitster/shared';
+} from '@bingo-musical/shared';
 import { BingoBoard } from './BingoBoard';
 import { CategoryRoulette } from './CategoryRoulette';
 import { DecadeWheelPicker, YearWheelPicker } from './WheelPicker';
@@ -200,21 +199,22 @@ export const GameView: React.FC<GameViewProps> = ({
             <button
               type="button"
               onClick={onToggleMute}
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+              aria-label={muted ? 'Desmutear sonido' : 'Mutear sonido'}
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
                 muted
-                  ? 'border-white/15 bg-white/5 text-white/60'
-                  : 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
+                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                  : 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10'
               }`}
             >
               {muted ? (
                 <>
-                  <VolumeX className="h-4 w-4" />
-                  <span>Mute</span>
+                  <Volume2 className="h-4 w-4" />
+                  <span>Desmutear</span>
                 </>
               ) : (
                 <>
-                  <Volume2 className="h-4 w-4" />
-                  <span>Audio</span>
+                  <VolumeX className="h-4 w-4" />
+                  <span>Mutear</span>
                 </>
               )}
             </button>
@@ -329,7 +329,7 @@ export const GameView: React.FC<GameViewProps> = ({
                 {!round.audioReady
                   ? 'Audio no disponible en este clip, ¡prueba suerte o salta!'
                   : muted
-                  ? 'Estás en silencio (pulsa "Mute" arriba si quieres oírlo en tu móvil)'
+                  ? 'Estás en silencio (pulsa "Desmutear" arriba si quieres oírlo en tu móvil)'
                   : catMeta.hint}
               </p>
             </section>
@@ -362,11 +362,11 @@ export const GameView: React.FC<GameViewProps> = ({
                     className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-extrabold text-white shadow-lg active:scale-[0.98] disabled:opacity-40 transition"
                     style={{ backgroundColor: catMeta.colorHex }}
                   >
-                    <Send className="h-4 w-4" />
+                    <CheckCircle2 className="h-5 w-5" />
                     <span>
                       {me.hasAnsweredCurrentRound
                         ? 'Actualizar respuesta'
-                        : 'Enviar respuesta'}
+                        : 'Confirmar respuesta'}
                     </span>
                   </button>
                 </form>
@@ -385,7 +385,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-extrabold text-white shadow-lg active:scale-[0.98] transition"
                     style={{ backgroundColor: catMeta.colorHex }}
                   >
-                    <Send className="h-4 w-4" />
+                    <CheckCircle2 className="h-5 w-5" />
                     <span>
                       {me.hasAnsweredCurrentRound
                         ? `Actualizar a ${yearAnswer}`
@@ -408,7 +408,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-extrabold text-white shadow-lg active:scale-[0.98] transition"
                     style={{ backgroundColor: catMeta.colorHex }}
                   >
-                    <Send className="h-4 w-4" />
+                    <CheckCircle2 className="h-5 w-5" />
                     <span>
                       {me.hasAnsweredCurrentRound
                         ? `Actualizar a los ${decadeAnswer}s`

@@ -1,4 +1,4 @@
-import type { PackId } from '@hitster/shared';
+import type { PackId } from '@bingo-musical/shared';
 
 export interface SongEntry {
   id: string;

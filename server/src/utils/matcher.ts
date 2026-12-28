@@ -1,4 +1,4 @@
-import type { CategoryId } from '@hitster/shared';
+import type { CategoryId } from '@bingo-musical/shared';
 import type { SongEntry } from '../data/songs.js';
 
 const LEADING_ARTICLES = /^(the|el|la|los|las|un|una|a|an)\s+/i;

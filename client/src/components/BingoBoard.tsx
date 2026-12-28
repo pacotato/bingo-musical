@@ -7,7 +7,7 @@ import {
   type CategoryId,
   type DifficultyMode,
   type WinningLine,
-} from '@hitster/shared';
+} from '@bingo-musical/shared';
 
 interface BingoBoardProps {
   card: BingoCard;

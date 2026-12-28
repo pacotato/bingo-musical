@@ -1,8 +1,8 @@
 import { io, type Socket } from 'socket.io-client';
 
-const SESSION_KEY = 'hitster_session_token';
-const NAME_KEY = 'hitster_player_name';
-const LAST_ROOM_KEY = 'hitster_last_room';
+const SESSION_KEY = 'bm_session_token';
+const NAME_KEY = 'bm_player_name';
+const LAST_ROOM_KEY = 'bm_last_room';
 
 export function getSessionToken(): string {
   let token = localStorage.getItem(SESSION_KEY);

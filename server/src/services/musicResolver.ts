@@ -42,7 +42,7 @@ function isBadCover(trackName: string, artistName: string, expectedArtist: strin
 async function searchItunes(song: SongEntry, country = 'ES'): Promise<ResolvedTrackMedia | null> {
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(song.searchQuery)}&entity=song&limit=8&country=${country}`;
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'HitsterBingo/1.0' },
+    headers: { 'User-Agent': 'BingoMusical/1.0' },
     signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) return null;
@@ -92,7 +92,7 @@ async function searchItunes(song: SongEntry, country = 'ES'): Promise<ResolvedTr
 async function searchDeezer(song: SongEntry): Promise<ResolvedTrackMedia | null> {
   const url = `https://api.deezer.com/search?q=${encodeURIComponent(song.searchQuery)}&limit=8`;
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'HitsterBingo/1.0' },
+    headers: { 'User-Agent': 'BingoMusical/1.0' },
     signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) return null;
