@@ -4,6 +4,7 @@ import {
   MODE_CATEGORIES,
   type BingoCard,
   type CategoryId,
+  type ChatMessage,
   type GamePhase,
   type PackId,
   type PlayerPublic,
@@ -68,6 +69,8 @@ interface InternalRoom {
   recentCategories: CategoryId[];
   currentRound: InternalRound | null;
   winnerIds: string[];
+  chatMessages: ChatMessage[];
+  chatRateBuckets: Map<string, number[]>;
   lastActivityAt: number;
   spinTimer: NodeJS.Timeout | null;
   playTimer: NodeJS.Timeout | null;
@@ -83,6 +86,24 @@ const DEFAULT_SETTINGS: RoomSettings = {
 
 const SPIN_DURATION_MS = 8000; // 4.8s roulette spin + 3.2s bold category reveal
 const MARK_DURATION_MS = 10000; // 10s window to pick a bingo cell after reveal
+const MAX_CHAT_HISTORY = 100;
+const MAX_CHAT_LENGTH = 200;
+const CHAT_RATE_WINDOW_MS = 4000;
+const CHAT_RATE_MAX_MSGS = 5;
+
+/**
+ * Strips control characters, bidi spoofing characters, collapses whitespace/newlines,
+ * and caps length so chat only carries safe plain text.
+ */
+export function sanitizeChatText(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    // Strip ASCII control chars (0x00-0x1F, 0x7F) and Unicode bidi/override chars
+    .replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_CHAT_LENGTH);
+}
 const ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -269,6 +290,7 @@ export class RoomManager {
       players,
       currentRound,
       winnerIds: room.winnerIds,
+      chatMessages: room.chatMessages,
       serverTime: Date.now(),
       remainingSongsInDeck: room.deck.length,
     };
@@ -340,6 +362,8 @@ export class RoomManager {
       recentCategories: [],
       currentRound: null,
       winnerIds: [],
+      chatMessages: [],
+      chatRateBuckets: new Map(),
       lastActivityAt: Date.now(),
       spinTimer: null,
       playTimer: null,
@@ -901,6 +925,50 @@ export class RoomManager {
 
     this.broadcastRoom(room);
     return { ok: true, state: this.getRoomState(room) };
+  }
+
+  public sendChatMessage(socketId: string, rawText: unknown): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const player = room.players.get(ref.playerId);
+    if (!player) return { ok: false, error: 'Jugador no encontrado.' };
+
+    const text = sanitizeChatText(rawText);
+    if (!text) {
+      return { ok: false, error: 'Escribe un mensaje antes de enviar.' };
+    }
+
+    // Sliding-window rate limit per player
+    const now = Date.now();
+    const recent = (room.chatRateBuckets.get(player.id) ?? []).filter(
+      (ts) => now - ts < CHAT_RATE_WINDOW_MS
+    );
+    if (recent.length >= CHAT_RATE_MAX_MSGS) {
+      return { ok: false, error: 'Vas demasiado rápido, espera un segundo.' };
+    }
+    recent.push(now);
+    room.chatRateBuckets.set(player.id, recent);
+
+    const message: ChatMessage = {
+      id: crypto.randomUUID(),
+      playerId: player.id,
+      playerName: player.name,
+      text,
+      createdAt: now,
+    };
+
+    room.chatMessages.push(message);
+    if (room.chatMessages.length > MAX_CHAT_HISTORY) {
+      room.chatMessages = room.chatMessages.slice(-MAX_CHAT_HISTORY);
+    }
+
+    room.lastActivityAt = now;
+    this.io.to(room.code).emit('chat:message', message);
+    return { ok: true };
   }
 
   public leaveRoom(socketId: string): void {

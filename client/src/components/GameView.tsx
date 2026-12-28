@@ -25,6 +25,7 @@ import {
 import { BingoBoard } from './BingoBoard';
 import { CategoryRoulette } from './CategoryRoulette';
 import { DecadeWheelPicker, YearWheelPicker } from './WheelPicker';
+import { RoomChat } from './RoomChat';
 import { audioController } from '../lib/audioPlayer';
 
 interface GameViewProps {
@@ -41,6 +42,7 @@ interface GameViewProps {
   onMarkCell: (row: number, col: number) => void;
   onNextRound: () => void;
   onResetGame: () => void;
+  onSendChat: (text: string) => void;
   onShareLink: () => void;
   onLeave: () => void;
 }
@@ -59,6 +61,7 @@ export const GameView: React.FC<GameViewProps> = ({
   onMarkCell,
   onNextRound,
   onResetGame,
+  onSendChat,
   onShareLink,
   onLeave,
 }) => {
@@ -903,6 +906,12 @@ export const GameView: React.FC<GameViewProps> = ({
             </section>
           </div>
         )}
+        {/* In-Room Live Chat at the bottom of the screen */}
+        <RoomChat
+          messages={room.chatMessages}
+          myPlayerId={me.id}
+          onSend={onSendChat}
+        />
       </main>
 
       {/* Single Primary Bottom Bar during Reveal / Finished */}

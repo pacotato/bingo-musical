@@ -269,6 +269,14 @@ export interface RoundPublicState {
   answers: RevealedAnswer[];
 }
 
+export interface ChatMessage {
+  id: string;
+  playerId: string;
+  playerName: string;
+  text: string;
+  createdAt: number;
+}
+
 export interface RoomPublicState {
   code: string;
   phase: GamePhase;
@@ -276,6 +284,7 @@ export interface RoomPublicState {
   players: PlayerPublic[];
   currentRound: RoundPublicState | null;
   winnerIds: string[];
+  chatMessages: ChatMessage[];
   serverTime: number;
   remainingSongsInDeck: number;
 }

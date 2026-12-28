@@ -26,6 +26,7 @@ import {
 } from '@bingo-musical/shared';
 import { BingoBoard } from './BingoBoard';
 import { AboutBadge } from './AboutBadge';
+import { RoomChat } from './RoomChat';
 import { audioController } from '../lib/audioPlayer';
 
 interface LobbyViewProps {
@@ -35,6 +36,7 @@ interface LobbyViewProps {
   onToggleMute: () => void;
   onUpdateSettings: (partial: Partial<RoomSettings>) => void;
   onStartGame: () => void;
+  onSendChat: (text: string) => void;
   onLeave: () => void;
   onShareLink: () => void;
   copied: boolean;
@@ -47,6 +49,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onToggleMute,
   onUpdateSettings,
   onStartGame,
+  onSendChat,
   onLeave,
   onShareLink,
   copied,
@@ -409,6 +412,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             )}
           </div>
         </section>
+
+        <RoomChat
+          messages={room.chatMessages}
+          myPlayerId={me.id}
+          onSend={onSendChat}
+        />
 
         <AboutBadge />
       </main>

@@ -223,6 +223,14 @@ io.on('connection', (socket) => {
     cb?.(result);
   });
 
+  socket.on(
+    'chat:send',
+    (payload: { text?: unknown }, cb?: (res: RoomActionResult) => void) => {
+      const result = roomManager.sendChatMessage(socket.id, payload?.text);
+      cb?.(result);
+    }
+  );
+
   socket.on('room:leave', () => {
     roomManager.leaveRoom(socket.id);
   });

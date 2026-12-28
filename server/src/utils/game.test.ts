@@ -7,6 +7,7 @@ import {
   getCardProgress,
 } from './bingo.js';
 import { evaluateAnswer } from './matcher.js';
+import { sanitizeChatText } from '../game/RoomManager.js';
 import type { SongEntry } from '../data/songs.js';
 
 test('generateBalancedBingoCard produces a valid 5x5 Latin square', () => {
@@ -162,4 +163,14 @@ test('evaluateAnswer handles Spanish phonetic spellings and rejects wrong answer
   };
   assert.equal(evaluateAnswer('artist', 'Ed Shiran', sheeran), true);
   assert.equal(evaluateAnswer('artist', 'Coldplay', sheeran), false);
+});
+
+test('sanitizeChatText strips control/bidi chars, collapses whitespace, and caps length', () => {
+  assert.equal(sanitizeChatText('  Hola\n\tmundo\u0000!  '), 'Hola mundo !');
+  assert.equal(sanitizeChatText('texto\u202Eoculto'), 'texto oculto');
+  assert.equal(sanitizeChatText('   \n\t  '), '');
+  assert.equal(sanitizeChatText(12345), '');
+  assert.equal(sanitizeChatText('a'.repeat(300)).length, 200);
+  // Plain text like HTML tags is preserved as inert string (React escapes on render)
+  assert.equal(sanitizeChatText('<script>alert(1)</script>'), '<script>alert(1)</script>');
 });

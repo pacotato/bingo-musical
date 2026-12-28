@@ -1,5 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { RoomActionResult, RoomPublicState, RoomSettings } from '@bingo-musical/shared';
+import type {
+  ChatMessage,
+  RoomActionResult,
+  RoomPublicState,
+  RoomSettings,
+} from '@bingo-musical/shared';
 import {
   getLastRoomCode,
   getSavedPlayerName,
@@ -93,8 +98,18 @@ export const App: React.FC = () => {
       setServerTimeOffsetMs(nextState.serverTime - Date.now());
     };
 
+    const onChatMessage = (msg: ChatMessage) => {
+      setRoom((prev) => {
+        if (!prev) return prev;
+        if (prev.chatMessages.some((m) => m.id === msg.id)) return prev;
+        const nextMessages = [...prev.chatMessages, msg].slice(-100);
+        return { ...prev, chatMessages: nextMessages };
+      });
+    };
+
     socket.on('connect', tryReconnect);
     socket.on('room:state', onRoomState);
+    socket.on('chat:message', onChatMessage);
 
     if (socket.connected) {
       tryReconnect();
@@ -103,6 +118,7 @@ export const App: React.FC = () => {
     return () => {
       socket.off('connect', tryReconnect);
       socket.off('room:state', onRoomState);
+      socket.off('chat:message', onChatMessage);
     };
   }, [sessionToken]);
 
@@ -295,6 +311,7 @@ export const App: React.FC = () => {
             emitAction('room:updateSettings', partial)
           }
           onStartGame={() => emitAction('game:startRound')}
+          onSendChat={(text) => emitAction('chat:send', { text })}
           onLeave={handleLeave}
           onShareLink={handleShareLink}
           copied={copied}
@@ -316,6 +333,7 @@ export const App: React.FC = () => {
           onMarkCell={(row, col) => emitAction('game:markCell', { row, col })}
           onNextRound={() => emitAction('game:startRound')}
           onResetGame={() => emitAction('game:reset')}
+          onSendChat={(text) => emitAction('chat:send', { text })}
           onShareLink={handleShareLink}
           onLeave={handleLeave}
         />
