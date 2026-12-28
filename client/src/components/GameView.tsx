@@ -313,6 +313,11 @@ export const GameView: React.FC<GameViewProps> = ({
               type="button"
               onClick={onToggleMute}
               aria-label={muted ? 'Desmutear sonido' : 'Mutear sonido'}
+              title={
+                muted
+                  ? 'Activar el sonido en este dispositivo'
+                  : 'Silenciar la música en este dispositivo'
+              }
               className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
                 muted
                   ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
@@ -358,6 +363,7 @@ export const GameView: React.FC<GameViewProps> = ({
               type="button"
               onClick={onShareLink}
               aria-label="Invitar amigos"
+              title="Compartir enlace de invitación"
               className="rounded-xl bg-white/[0.05] p-2 text-white/55 hover:text-white transition"
             >
               <Share2 className="h-4 w-4" />
@@ -367,6 +373,7 @@ export const GameView: React.FC<GameViewProps> = ({
               type="button"
               onClick={onLeave}
               aria-label="Salir"
+              title="Salir de la sala"
               className="rounded-xl bg-white/[0.05] p-2 text-white/45 hover:text-white transition"
             >
               <LogOut className="h-4 w-4" />
@@ -606,6 +613,7 @@ export const GameView: React.FC<GameViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCardDuringPlay((v) => !v)}
+                  title="Ver tu cartón 5×5"
                   className="inline-flex items-center gap-1 font-semibold text-white/60 hover:text-white transition"
                 >
                   <Grid3X3 className="h-3.5 w-3.5" />
@@ -616,6 +624,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   <button
                     type="button"
                     onClick={onEndRoundNow}
+                    title="Terminar el tiempo de esta ronda ahora y revelar la canción"
                     className="inline-flex items-center gap-1 font-semibold text-white/65 hover:text-white transition"
                   >
                     <FastForward className="h-3.5 w-3.5" />

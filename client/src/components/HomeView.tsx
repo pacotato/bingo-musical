@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Disc3, Plus, Users } from 'lucide-react';
+import { ArrowRight, Disc3, HelpCircle, Plus, Users } from 'lucide-react';
 import { audioController } from '../lib/audioPlayer';
 import { AboutBadge } from './AboutBadge';
+import { HowToPlayModal } from './HowToPlayModal';
 
 interface RoomInviteSummary {
   exists: boolean;
@@ -37,6 +38,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     inviteRoomCode ? 'join' : 'main'
   );
   const [inviteInfo, setInviteInfo] = useState<RoomInviteSummary | null>(null);
+  const [showRules, setShowRules] = useState(false);
 
   useEffect(() => {
     if (!inviteRoomCode) {
@@ -223,10 +225,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
           )}
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setShowRules(true)}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-white/55 hover:text-white transition"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
+            <span>Cómo se juega</span>
+          </button>
           <AboutBadge />
         </div>
       </div>
+
+      <HowToPlayModal open={showRules} onClose={() => setShowRules(false)} />
     </div>
   );
 };

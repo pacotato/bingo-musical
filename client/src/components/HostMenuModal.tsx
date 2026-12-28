@@ -85,11 +85,13 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
                   id: 'all' as AudioMode,
                   title: 'Online',
                   sub: 'Audio en todos + chat',
+                  tip: 'Cada jugador escucha la música en su dispositivo y el chat está activo',
                 },
                 {
                   id: 'host_only' as AudioMode,
-                  title: 'Modo salón',
+                  title: 'Modo salón (todos juntos)',
                   sub: 'Solo tu audio · sin chat',
+                  tip: 'Suena solo en el dispositivo del anfitrión para evitar eco y oculta el chat',
                 },
               ] as const
             ).map((opt) => {
@@ -98,6 +100,7 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
                 <button
                   key={opt.id}
                   type="button"
+                  title={opt.tip}
                   onClick={() => onUpdateSettings({ audioMode: opt.id })}
                   className={`rounded-2xl px-3 py-2.5 text-left transition ${
                     active
