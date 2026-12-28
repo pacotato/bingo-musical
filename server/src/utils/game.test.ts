@@ -115,3 +115,51 @@ test('evaluateAnswer handles fuzzy titles, artists, years, decades and before_20
   assert.equal(evaluateAnswer('before_2000', 'after', rosalia), true);
   assert.equal(evaluateAnswer('before_2000', 'before', rosalia), false);
 });
+
+test('evaluateAnswer handles Spanish phonetic spellings and rejects wrong answers', () => {
+  const daddyYankee: SongEntry = {
+    id: 'test-dy',
+    title: 'Gasolina',
+    artist: 'Daddy Yankee',
+    year: 2004,
+    packs: ['spanish'],
+    searchQuery: 'Daddy Yankee Gasolina',
+  };
+  assert.equal(evaluateAnswer('artist', 'Daddi yanki', daddyYankee), true);
+  assert.equal(evaluateAnswer('artist', 'dady yankee', daddyYankee), true);
+  assert.equal(evaluateAnswer('artist', 'dadi yanqui', daddyYankee), true);
+  assert.equal(evaluateAnswer('artist', 'Bad Bunny', daddyYankee), false);
+
+  const britney: SongEntry = {
+    id: 'test-bs',
+    title: 'Toxic',
+    artist: 'Britney Spears',
+    year: 2003,
+    packs: ['international'],
+    searchQuery: 'Britney Spears Toxic',
+  };
+  assert.equal(evaluateAnswer('artist', 'Britni Spirs', britney), true);
+  assert.equal(evaluateAnswer('artist', 'Lady Gaga', britney), false);
+
+  const rihanna: SongEntry = {
+    id: 'test-ri',
+    title: 'Umbrella',
+    artist: 'Rihanna',
+    year: 2007,
+    packs: ['international'],
+    searchQuery: 'Rihanna Umbrella',
+  };
+  assert.equal(evaluateAnswer('artist', 'Riana', rihanna), true);
+  assert.equal(evaluateAnswer('artist', 'Shakira', rihanna), false);
+
+  const sheeran: SongEntry = {
+    id: 'test-ed',
+    title: 'Shape of You',
+    artist: 'Ed Sheeran',
+    year: 2017,
+    packs: ['international'],
+    searchQuery: 'Ed Sheeran Shape of You',
+  };
+  assert.equal(evaluateAnswer('artist', 'Ed Shiran', sheeran), true);
+  assert.equal(evaluateAnswer('artist', 'Coldplay', sheeran), false);
+});

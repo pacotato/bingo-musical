@@ -22,6 +22,51 @@ export function normalizeAnswerText(input: string): string {
     .trim();
 }
 
+/**
+ * Phonetic normalization tailored for Spanish speakers typing English & Spanish
+ * song titles / artist names fast on mobile (e.g. "Daddi yanki" -> "Daddy Yankee",
+ * "Riana" -> "Rihanna", "Britni Spirs" -> "Britney Spears", "Ed Shiran" -> "Ed Sheeran").
+ */
+export function phoneticNormalize(input: string): string {
+  let s = normalizeAnswerText(input);
+  if (!s) return '';
+
+  // Common digraphs & silent letters
+  s = s
+    .replace(/ph/g, 'f')
+    .replace(/sh/g, 's')
+    .replace(/th/g, 't')
+    .replace(/rh/g, 'r')
+    .replace(/ch/g, 'x') // preserve ch sound distinct from silent h
+    .replace(/h/g, '') // drop silent h (Rihanna -> riana, Bohemian -> boemian)
+    .replace(/x/g, 'ch');
+
+  // English vowel clusters that map to Spanish "i" / "u"
+  s = s
+    .replace(/ee/g, 'i')
+    .replace(/ea/g, 'i')
+    .replace(/ey/g, 'i')
+    .replace(/ie/g, 'i')
+    .replace(/oo/g, 'u')
+    .replace(/y/g, 'i');
+
+  // Spanish / English consonant equivalences
+  s = s
+    .replace(/ck/g, 'k')
+    .replace(/qu/g, 'k')
+    .replace(/q/g, 'k')
+    .replace(/c(?=[ei])/g, 's')
+    .replace(/c/g, 'k')
+    .replace(/z/g, 's')
+    .replace(/v/g, 'b')
+    .replace(/w/g, 'u');
+
+  // Collapse repeated letters ("daddy" -> "dadi", "billie" -> "bili", "metallica" -> "metalika")
+  s = s.replace(/([a-z0-9])\1+/g, '$1');
+
+  return s.replace(/\s+/g, ' ').trim();
+}
+
 export function levenshtein(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
@@ -52,6 +97,8 @@ function isFuzzyTextMatch(rawInput: string, candidates: string[]): boolean {
   if (!normInput || normInput.length < 2) return false;
 
   const compactInput = normInput.replace(/\s+/g, '');
+  const phonInput = phoneticNormalize(rawInput);
+  const phonCompactInput = phonInput.replace(/\s+/g, '');
 
   for (const candidate of candidates) {
     const normCand = normalizeAnswerText(candidate);
@@ -62,30 +109,44 @@ function isFuzzyTextMatch(rawInput: string, candidates: string[]): boolean {
     const compactCand = normCand.replace(/\s+/g, '');
     if (compactInput === compactCand) return true;
 
-    // Also compare stripping "and"/"y" for band names like "Guns N Roses" vs "Guns and Roses"
+    // Also compare stripping "and"/"y"/"n" for band names like "Guns N Roses" vs "Guns and Roses"
     const stripAndInput = normInput.replace(/\b(and|y|n)\b/g, '').replace(/\s+/g, '');
     const stripAndCand = normCand.replace(/\b(and|y|n)\b/g, '').replace(/\s+/g, '');
     if (stripAndInput.length >= 3 && stripAndInput === stripAndCand) return true;
 
+    // Standard Levenshtein tolerance
     const maxLen = Math.max(normInput.length, normCand.length);
     const dist = levenshtein(normInput, normCand);
 
-    // Tolerance thresholds:
-    // len 2-3: exact only (already checked)
-    // len 4-6: 1 typo allowed
-    // len 7-11: 2 typos allowed
-    // len 12+: up to ~22% edits
     let allowed = 0;
     if (maxLen >= 4 && maxLen <= 6) allowed = 1;
-    else if (maxLen >= 7 && maxLen <= 11) allowed = 2;
-    else if (maxLen >= 12) allowed = Math.max(2, Math.floor(maxLen * 0.22));
+    else if (maxLen >= 7 && maxLen <= 10) allowed = 2;
+    else if (maxLen >= 11) allowed = Math.max(3, Math.floor(maxLen * 0.28));
 
     if (dist <= allowed) return true;
 
-    // Also check compact (spacing typos like "ac dc" vs "acdc" or "bohemianrhapsody")
     const compactDist = levenshtein(compactInput, compactCand);
     const compactMax = Math.max(compactInput.length, compactCand.length);
     if (compactMax >= 4 && compactDist <= allowed) return true;
+
+    // Phonetic matching (catches "Daddi yanki" == "Daddy Yankee", "Riana" == "Rihanna", etc.)
+    const phonCand = phoneticNormalize(candidate);
+    const phonCompactCand = phonCand.replace(/\s+/g, '');
+    if (phonCompactInput.length >= 3 && phonCompactCand.length >= 3) {
+      if (phonInput === phonCand || phonCompactInput === phonCompactCand) {
+        return true;
+      }
+
+      const phonMax = Math.max(phonCompactInput.length, phonCompactCand.length);
+      const phonMin = Math.min(phonCompactInput.length, phonCompactCand.length);
+      // Guard length ratio so very short guesses don't match long titles
+      if (phonMin / phonMax >= 0.6) {
+        const phonDist = levenshtein(phonCompactInput, phonCompactCand);
+        const phonAllowed =
+          phonMax >= 9 ? 2 : phonMax >= 5 ? 1 : 0;
+        if (phonDist <= phonAllowed) return true;
+      }
+    }
   }
 
   return false;
@@ -102,7 +163,6 @@ export function evaluateAnswer(
   switch (category) {
     case 'title': {
       const candidates = [song.title, ...(song.titleAliases ?? [])];
-      // Also allow full title without stripping parentheses in case alias is inside
       const rawNoParens = song.title.replace(/[()]/g, ' ');
       if (rawNoParens !== song.title) candidates.push(rawNoParens);
       return isFuzzyTextMatch(trimmed, candidates);
@@ -134,7 +194,6 @@ export function evaluateAnswer(
     }
 
     case 'decade': {
-      // Accept "1980", "1980s", "80s", "80", "los 80", etc.
       const match = trimmed.match(/\d{2,4}/);
       if (!match) return false;
       let val = Number.parseInt(match[0], 10);
