@@ -75,6 +75,7 @@ export const GameView: React.FC<GameViewProps> = ({
   const [remainingSec, setRemainingSec] = useState<number>(
     room.settings.roundDurationSec
   );
+  const [markRemainingSec, setMarkRemainingSec] = useState<number>(0);
   const [showCardDuringPlay, setShowCardDuringPlay] = useState(false);
   const [revealTab, setRevealTab] = useState<'board' | 'answers'>('board');
 
@@ -111,6 +112,22 @@ export const GameView: React.FC<GameViewProps> = ({
     const id = window.setInterval(update, 200);
     return () => window.clearInterval(id);
   }, [room.phase, round?.playEndsAt, serverTimeOffsetMs]);
+
+  // Countdown tick for 10s bingo cell marking window during reveal
+  useEffect(() => {
+    if (room.phase !== 'reveal' || !round?.markEndsAt) {
+      setMarkRemainingSec(0);
+      return;
+    }
+    const update = () => {
+      const nowServer = Date.now() + serverTimeOffsetMs;
+      const msLeft = Math.max(0, round.markEndsAt! - nowServer);
+      setMarkRemainingSec(Math.ceil(msLeft / 1000));
+    };
+    update();
+    const id = window.setInterval(update, 200);
+    return () => window.clearInterval(id);
+  }, [room.phase, round?.markEndsAt, serverTimeOffsetMs]);
 
   // Confetti celebration on BINGO!
   useEffect(() => {
@@ -525,17 +542,84 @@ export const GameView: React.FC<GameViewProps> = ({
         {/* ==================== PHASE: REVEAL ==================== */}
         {room.phase === 'reveal' && round && catMeta && round.revealedSong && (
           <div className="space-y-4">
+            {/* Prominent Acertaste / Fallaste Result Banner */}
+            {myRevealAnswer && (
+              <section
+                className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5 ring-1 ${
+                  myRevealAnswer.isCorrect
+                    ? 'bg-emerald-500/15 ring-emerald-400/45'
+                    : 'bg-rose-500/15 ring-rose-400/40'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+                      myRevealAnswer.isCorrect
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'bg-rose-500 text-white'
+                    }`}
+                  >
+                    {myRevealAnswer.isCorrect ? (
+                      <Check className="h-6 w-6 stroke-[3]" />
+                    ) : (
+                      <X className="h-6 w-6 stroke-[3]" />
+                    )}
+                  </div>
+                  <div>
+                    <div
+                      className={`text-xl font-black tracking-tight leading-none ${
+                        myRevealAnswer.isCorrect
+                          ? 'text-emerald-300'
+                          : 'text-rose-300'
+                      }`}
+                    >
+                      {myRevealAnswer.isCorrect
+                        ? '¡ACERTASTE!'
+                        : myRevealAnswer.rawAnswer
+                        ? 'FALLASTE'
+                        : 'SIN RESPUESTA'}
+                    </div>
+                    <div className="mt-1 text-xs text-white/65">
+                      {myRevealAnswer.isCorrect
+                        ? me.canMarkThisRound && markRemainingSec > 0
+                          ? `Elige una casilla ${catMeta.label}`
+                          : me.hasMarkedThisRound
+                          ? 'Casilla tachada'
+                          : 'Tiempo de marcar finalizado'
+                        : myRevealAnswer.rawAnswer
+                        ? `Tu respuesta: ${formatRawAnswer(myRevealAnswer.rawAnswer)}`
+                        : 'No enviaste respuesta a tiempo'}
+                    </div>
+                  </div>
+                </div>
+
+                {me.canMarkThisRound && markRemainingSec > 0 && (
+                  <div className="shrink-0 rounded-xl bg-black/35 px-3 py-1.5 text-center ring-1 ring-emerald-400/40">
+                    <span
+                      className={`font-mono text-2xl font-black tabular-nums ${
+                        markRemainingSec <= 3
+                          ? 'text-amber-300 animate-pulse'
+                          : 'text-white'
+                      }`}
+                    >
+                      {markRemainingSec}s
+                    </span>
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* Compact Song Result Header */}
             <section className="flex items-center gap-3.5 rounded-2xl bg-white/[0.05] p-3.5 ring-1 ring-white/[0.08]">
               {round.revealedSong.artworkUrl ? (
                 <img
                   src={round.revealedSong.artworkUrl}
                   alt={round.revealedSong.title}
-                  className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                  className="h-14 w-14 shrink-0 rounded-xl object-cover"
                 />
               ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-white/10">
-                  <Music2 className="h-7 w-7 text-white/70" />
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                  <Music2 className="h-6 w-6 text-white/70" />
                 </div>
               )}
 
@@ -553,17 +637,6 @@ export const GameView: React.FC<GameViewProps> = ({
                   <span className="text-[11px] font-semibold text-white/45">
                     {round.revealedSong.decade}s
                   </span>
-                  {myRevealAnswer && (
-                    <span
-                      className={`ml-auto text-xs font-bold ${
-                        myRevealAnswer.isCorrect
-                          ? 'text-emerald-300'
-                          : 'text-rose-300'
-                      }`}
-                    >
-                      {myRevealAnswer.isCorrect ? '✓ Acertaste' : '✗ Fallaste'}
-                    </span>
-                  )}
                 </div>
               </div>
 
@@ -616,14 +689,38 @@ export const GameView: React.FC<GameViewProps> = ({
             {/* Tab 1: Bingo Card */}
             {revealTab === 'board' && (
               <section className="space-y-3">
-                {me.canMarkThisRound ? (
-                  <p className="text-center text-sm font-bold text-white">
-                    Toca una casilla{' '}
-                    <span style={{ color: catMeta.colorHex }}>
-                      {catMeta.label}
-                    </span>{' '}
-                    para tacharla
-                  </p>
+                {me.canMarkThisRound && markRemainingSec > 0 ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between px-1 text-xs font-bold">
+                      <span className="text-white">
+                        Toca una casilla{' '}
+                        <span style={{ color: catMeta.colorHex }}>
+                          {catMeta.label}
+                        </span>
+                      </span>
+                      <span
+                        className={`font-mono ${
+                          markRemainingSec <= 3
+                            ? 'text-amber-300'
+                            : 'text-white/70'
+                        }`}
+                      >
+                        {markRemainingSec}s
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${Math.min(100, (markRemainingSec / 10) * 100)}%`,
+                          backgroundColor:
+                            markRemainingSec <= 3
+                              ? '#fbbf24'
+                              : catMeta.colorHex,
+                        }}
+                      />
+                    </div>
+                  </div>
                 ) : me.hasMarkedThisRound ? (
                   <p className="text-center text-xs font-medium text-emerald-300">
                     ✓ Casilla tachada en esta ronda
@@ -635,7 +732,9 @@ export const GameView: React.FC<GameViewProps> = ({
                     card={me.card}
                     difficulty={room.settings.difficulty}
                     selectableCategory={
-                      me.canMarkThisRound ? round.category : null
+                      me.canMarkThisRound && markRemainingSec > 0
+                        ? round.category
+                        : null
                     }
                     winningLine={me.winningLine}
                     onSelectCell={onMarkCell}
@@ -822,8 +921,8 @@ export const GameView: React.FC<GameViewProps> = ({
                 >
                   <Dices className="h-5 w-5" />
                   <span>
-                    {pendingMarkersCount > 0
-                      ? `Siguiente ronda (${pendingMarkersCount} marcando)`
+                    {pendingMarkersCount > 0 && markRemainingSec > 0
+                      ? `Siguiente ronda (${pendingMarkersCount} marcando · ${markRemainingSec}s)`
                       : 'Siguiente ronda'}
                   </span>
                 </button>

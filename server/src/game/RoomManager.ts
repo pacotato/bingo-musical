@@ -53,6 +53,7 @@ interface InternalRound {
   spinEndsAt: number;
   playStartedAt: number | null;
   playEndsAt: number | null;
+  markEndsAt: number | null;
   answers: Map<string, InternalAnswer>;
   markedPlayers: Set<string>;
 }
@@ -70,6 +71,7 @@ interface InternalRoom {
   lastActivityAt: number;
   spinTimer: NodeJS.Timeout | null;
   playTimer: NodeJS.Timeout | null;
+  markTimer: NodeJS.Timeout | null;
 }
 
 const DEFAULT_SETTINGS: RoomSettings = {
@@ -80,6 +82,7 @@ const DEFAULT_SETTINGS: RoomSettings = {
 };
 
 const SPIN_DURATION_MS = 8000; // 4.8s roulette spin + 3.2s bold category reveal
+const MARK_DURATION_MS = 10000; // 10s window to pick a bingo cell after reveal
 const ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -123,6 +126,10 @@ export class RoomManager {
       clearTimeout(room.playTimer);
       room.playTimer = null;
     }
+    if (room.markTimer) {
+      clearTimeout(room.markTimer);
+      room.markTimer = null;
+    }
   }
 
   private generateRoomCode(): string {
@@ -165,6 +172,13 @@ export class RoomManager {
     const players: PlayerPublic[] = [];
     const round = room.currentRound;
 
+    const now = Date.now();
+    const markWindowOpen =
+      room.phase === 'reveal' &&
+      round !== null &&
+      round.markEndsAt !== null &&
+      now < round.markEndsAt;
+
     for (const p of room.players.values()) {
       const progress = getCardProgress(p.card);
       const ans = round?.answers.get(p.id);
@@ -172,6 +186,7 @@ export class RoomManager {
         room.phase === 'reveal' && Boolean(ans?.isCorrect);
       const hasMarked = Boolean(round?.markedPlayers.has(p.id));
       const canMark =
+        markWindowOpen &&
         isCorrectInReveal &&
         !hasMarked &&
         round !== null &&
@@ -227,6 +242,7 @@ export class RoomManager {
         spinEndsAt: round.spinEndsAt,
         playStartedAt: round.playStartedAt,
         playEndsAt: round.playEndsAt,
+        markEndsAt: round.markEndsAt,
         audioUrl: room.phase === 'playing' || isRevealed ? audioUrl : null,
         audioReady: round.audioReady,
         answeredCount: round.answers.size,
@@ -327,6 +343,7 @@ export class RoomManager {
       lastActivityAt: Date.now(),
       spinTimer: null,
       playTimer: null,
+      markTimer: null,
     };
 
     this.rooms.set(code, room);
@@ -574,6 +591,7 @@ export class RoomManager {
       spinEndsAt: now + SPIN_DURATION_MS,
       playStartedAt: null,
       playEndsAt: null,
+      markEndsAt: null,
       answers: new Map(),
       markedPlayers: new Set(),
     };
@@ -685,6 +703,38 @@ export class RoomManager {
     return { ok: true };
   }
 
+  private startMarkWindow(room: InternalRoom): void {
+    if (room.markTimer) {
+      clearTimeout(room.markTimer);
+      room.markTimer = null;
+    }
+    const round = room.currentRound;
+    if (!round || room.phase !== 'reveal') return;
+
+    const anyoneEligible = Array.from(room.players.values()).some((p) => {
+      const ans = round.answers.get(p.id);
+      return (
+        Boolean(ans?.isCorrect) &&
+        !round.markedPlayers.has(p.id) &&
+        hasUnmarkedCategoryCell(p.card, round.category)
+      );
+    });
+
+    if (!anyoneEligible) {
+      round.markEndsAt = null;
+      return;
+    }
+
+    round.markEndsAt = Date.now() + MARK_DURATION_MS;
+    room.markTimer = setTimeout(() => {
+      if (room.phase === 'reveal' && room.currentRound === round) {
+        round.markEndsAt = null;
+        room.markTimer = null;
+        this.broadcastRoom(room);
+      }
+    }, MARK_DURATION_MS);
+  }
+
   private revealRound(room: InternalRoom): void {
     this.clearTimers(room);
     if (!room.currentRound) return;
@@ -698,6 +748,7 @@ export class RoomManager {
     }
 
     room.phase = 'reveal';
+    this.startMarkWindow(room);
     this.broadcastRoom(room);
   }
 
@@ -740,6 +791,11 @@ export class RoomManager {
       );
     }
 
+    // Re-open or refresh the 10s marking timer if GM just approved an answer
+    if (ans.isCorrect) {
+      this.startMarkWindow(room);
+    }
+
     this.broadcastRoom(room);
     return { ok: true };
   }
@@ -766,6 +822,10 @@ export class RoomManager {
       return { ok: false, error: 'Ya has tachado tu casilla de esta ronda.' };
     }
 
+    if (!round.markEndsAt || Date.now() > round.markEndsAt) {
+      return { ok: false, error: 'Se acabó el tiempo de 10 segundos para marcar.' };
+    }
+
     if (row < 0 || row > 4 || col < 0 || col > 4) {
       return { ok: false, error: 'Casilla inválida.' };
     }
@@ -789,6 +849,23 @@ export class RoomManager {
       }
       room.phase = 'finished';
       this.clearTimers(room);
+    } else {
+      // If everyone eligible has now marked, end the 10s timer early!
+      const stillPending = Array.from(room.players.values()).some((p) => {
+        const a = round.answers.get(p.id);
+        return (
+          Boolean(a?.isCorrect) &&
+          !round.markedPlayers.has(p.id) &&
+          hasUnmarkedCategoryCell(p.card, round.category)
+        );
+      });
+      if (!stillPending) {
+        if (room.markTimer) {
+          clearTimeout(room.markTimer);
+          room.markTimer = null;
+        }
+        round.markEndsAt = null;
+      }
     }
 
     this.broadcastRoom(room);

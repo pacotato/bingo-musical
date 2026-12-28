@@ -160,7 +160,7 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
       <button
         type="button"
         onClick={() => step(-1)}
-        aria-label={`Anterior ${ariaLabel}`}
+        aria-label={`Subir ${ariaLabel}`}
         className="flex h-8 w-full items-center justify-center rounded-t-2xl bg-white/[0.04] text-white/55 hover:text-white active:bg-white/10 transition"
       >
         <ChevronUp className="h-4 w-4" />
@@ -204,7 +204,7 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
       <button
         type="button"
         onClick={() => step(1)}
-        aria-label={`Siguiente ${ariaLabel}`}
+        aria-label={`Bajar ${ariaLabel}`}
         className="flex h-8 w-full items-center justify-center rounded-b-2xl bg-white/[0.04] text-white/55 hover:text-white active:bg-white/10 transition"
       >
         <ChevronDown className="h-4 w-4" />
@@ -232,16 +232,18 @@ export const YearWheelPicker: React.FC<YearWheelPickerProps> = ({
   const decadeDigit = Math.floor((clampedYear % 100) / 10);
   const unitDigit = clampedYear % 10;
 
+  // Descending order (higher values above, lower values below):
+  // ▲ always increases the number, ▼ always decreases it, with infinite wrap!
   const centuryOptions = useMemo(
     () => [
-      { value: 19, label: '19' },
       { value: 20, label: '20' },
+      { value: 19, label: '19' },
     ],
     []
   );
 
   const decadeOptions = useMemo(() => {
-    const digits = century === 19 ? [5, 6, 7, 8, 9] : [0, 1, 2];
+    const digits = century === 19 ? [9, 8, 7, 6, 5] : [2, 1, 0];
     return digits.map((d) => ({ value: d, label: String(d) }));
   }, [century]);
 
@@ -249,8 +251,8 @@ export const YearWheelPicker: React.FC<YearWheelPickerProps> = ({
   const unitOptions = useMemo(
     () =>
       Array.from({ length: maxUnit + 1 }, (_, i) => ({
-        value: i,
-        label: String(i),
+        value: maxUnit - i,
+        label: String(maxUnit - i),
       })),
     [maxUnit]
   );
@@ -305,7 +307,8 @@ interface DecadeWheelPickerProps {
   accentColor?: string;
 }
 
-const DECADES = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+// Descending order so ▲ moves up in time and ▼ moves down in time
+const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 
 export const DecadeWheelPicker: React.FC<DecadeWheelPickerProps> = ({
   decade,

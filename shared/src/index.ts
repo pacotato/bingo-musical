@@ -260,6 +260,7 @@ export interface RoundPublicState {
   spinEndsAt: number | null;
   playStartedAt: number | null;
   playEndsAt: number | null;
+  markEndsAt: number | null;
   audioUrl: string | null;
   audioReady: boolean;
   answeredCount: number;
