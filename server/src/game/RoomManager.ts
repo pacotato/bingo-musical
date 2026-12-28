@@ -2,9 +2,12 @@ import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
 import {
   MODE_CATEGORIES,
+  MUSIC_PACKS,
   type BingoCard,
   type CategoryId,
   type ChatMessage,
+  type EndGameAward,
+  type EraFilter,
   type GamePhase,
   type PackId,
   type PlayerPublic,
@@ -13,17 +16,19 @@ import {
   type RoomPublicState,
   type RoomSettings,
   type RoundPublicState,
+  type WinMode,
   type WinningLine,
 } from '@bingo-musical/shared';
 import { getSongsForPacks, type SongEntry } from '../data/songs.js';
 import { resolveSongMedia } from '../services/musicResolver.js';
 import {
-  findWinningLine,
+  checkCardWin,
   generateBalancedBingoCard,
   getCardProgress,
   hasUnmarkedCategoryCell,
+  isOneAwayFromBingo,
 } from '../utils/bingo.js';
-import { evaluateAnswer } from '../utils/matcher.js';
+import { evaluateAnswer, normalizeAnswerText } from '../utils/matcher.js';
 
 interface InternalPlayer {
   id: string;
@@ -35,11 +40,19 @@ interface InternalPlayer {
   connected: boolean;
   card: BingoCard;
   winningLine: WinningLine | null;
+  winningLines: WinningLine[];
   correctCount: number;
+  totalAnsweredCount: number;
+  currentStreak: number;
+  bestStreak: number;
+  correctTimeSumMs: number;
+  correctTimedCount: number;
+  oneAwayAnnounced: boolean;
 }
 
 interface InternalAnswer {
   rawAnswer: string;
+  submittedAt: number;
   autoCorrect: boolean;
   isCorrect: boolean;
   gmOverridden: boolean;
@@ -70,6 +83,7 @@ interface InternalRoom {
   recentCategories: CategoryId[];
   currentRound: InternalRound | null;
   winnerIds: string[];
+  awards: EndGameAward[];
   chatMessages: ChatMessage[];
   chatRateBuckets: Map<string, number[]>;
   nextJoinSeq: number;
@@ -85,7 +99,49 @@ const DEFAULT_SETTINGS: RoomSettings = {
   packs: ['international', 'spanish'],
   audioMode: 'all',
   roundDurationSec: 25,
+  winMode: 'one_line',
+  eraFilter: 'all',
 };
+
+const VALID_PACK_IDS: PackId[] = MUSIC_PACKS.map((p) => p.id);
+
+export function isChatSpoiler(
+  text: string,
+  category: CategoryId,
+  song: SongEntry
+): boolean {
+  if (evaluateAnswer(category, text, song)) return true;
+  if (evaluateAnswer('title', text, song)) return true;
+  if (evaluateAnswer('artist', text, song)) return true;
+
+  const normMsg = normalizeAnswerText(text);
+  if (normMsg.length >= 4) {
+    const titleCandidates = [song.title, ...(song.titleAliases ?? [])];
+    for (const c of titleCandidates) {
+      const nc = normalizeAnswerText(c);
+      if (nc.length >= 4 && normMsg.includes(nc)) return true;
+    }
+    const artistCandidates = [song.artist, ...(song.artistAliases ?? [])];
+    for (const c of artistCandidates) {
+      const nc = normalizeAnswerText(c);
+      if (nc.length >= 4 && normMsg.includes(nc)) return true;
+    }
+  }
+
+  // Block shouting the exact 4-digit year in year/decade rounds
+  if (
+    (category === 'exact_year' ||
+      category === 'year_pm2' ||
+      category === 'year_pm3' ||
+      category === 'year_pm4' ||
+      category === 'decade') &&
+    text.includes(String(song.year))
+  ) {
+    return true;
+  }
+
+  return false;
+}
 
 const SPIN_DURATION_MS = 8000; // 4.8s roulette spin + 3.2s bold category reveal
 const MARK_DURATION_MS = 10000; // 10s window to pick a bingo cell after reveal
@@ -189,9 +245,8 @@ export class RoomManager {
 
   private sanitizeSettings(partial?: Partial<RoomSettings>): RoomSettings {
     const difficulty = partial?.difficulty === 'easy' ? 'easy' : 'expert';
-    const validPacks: PackId[] = ['international', 'spanish', 'rock', 'videogames', 'movies'];
     const packs = (partial?.packs ?? DEFAULT_SETTINGS.packs).filter((p): p is PackId =>
-      validPacks.includes(p)
+      VALID_PACK_IDS.includes(p)
     );
     const audioMode = partial?.audioMode === 'host_only' ? 'host_only' : 'all';
     const duration = Number(partial?.roundDurationSec);
@@ -199,12 +254,22 @@ export class RoomManager {
       Number.isFinite(duration) && duration >= 15 && duration <= 45
         ? Math.round(duration)
         : DEFAULT_SETTINGS.roundDurationSec;
+    const winMode: WinMode =
+      partial?.winMode === 'two_lines' || partial?.winMode === 'full_card'
+        ? partial.winMode
+        : 'one_line';
+    const eraFilter: EraFilter =
+      partial?.eraFilter === 'classic' || partial?.eraFilter === 'modern'
+        ? partial.eraFilter
+        : 'all';
 
     return {
       difficulty,
       packs: packs.length > 0 ? packs : ['international'],
       audioMode,
       roundDurationSec,
+      winMode,
+      eraFilter,
     };
   }
 
@@ -240,11 +305,15 @@ export class RoomManager {
         card: p.card,
         markedCount: progress.markedCount,
         bestLineCount: progress.bestLineCount,
+        completedLinesCount: progress.completedLinesCount,
         winningLine: p.winningLine,
+        winningLines: p.winningLines,
         hasAnsweredCurrentRound: Boolean(ans),
         canMarkThisRound: canMark,
         hasMarkedThisRound: hasMarked,
         correctCount: p.correctCount,
+        currentStreak: p.currentStreak,
+        bestStreak: p.bestStreak,
       });
     }
 
@@ -309,6 +378,7 @@ export class RoomManager {
       players,
       currentRound,
       winnerIds: room.winnerIds,
+      awards: room.awards,
       chatMessages: room.chatMessages,
       serverTime: Date.now(),
       remainingSongsInDeck: room.deck.length,
@@ -369,7 +439,14 @@ export class RoomManager {
       connected: true,
       card: generateBalancedBingoCard(categories),
       winningLine: null,
+      winningLines: [],
       correctCount: 0,
+      totalAnsweredCount: 0,
+      currentStreak: 0,
+      bestStreak: 0,
+      correctTimeSumMs: 0,
+      correctTimedCount: 0,
+      oneAwayAnnounced: false,
     };
 
     const room: InternalRoom = {
@@ -378,10 +455,11 @@ export class RoomManager {
       settings,
       players: new Map([[playerId, hostPlayer]]),
       departedPlayers: new Map(),
-      deck: shuffle(getSongsForPacks(settings.packs)),
+      deck: shuffle(getSongsForPacks(settings.packs, settings.eraFilter)),
       recentCategories: [],
       currentRound: null,
       winnerIds: [],
+      awards: [],
       chatMessages: [],
       chatRateBuckets: new Map(),
       nextJoinSeq: 2,
@@ -501,7 +579,14 @@ export class RoomManager {
       connected: true,
       card: generateBalancedBingoCard(this.getActiveCategories(room)),
       winningLine: null,
+      winningLines: [],
       correctCount: 0,
+      totalAnsweredCount: 0,
+      currentStreak: 0,
+      bestStreak: 0,
+      correctTimeSumMs: 0,
+      correctTimedCount: 0,
+      oneAwayAnnounced: false,
     };
 
     room.players.set(playerId, newPlayer);
@@ -572,7 +657,9 @@ export class RoomManager {
 
     const prevDifficulty = room.settings.difficulty;
     room.settings = this.sanitizeSettings({ ...room.settings, ...partial });
-    room.deck = shuffle(getSongsForPacks(room.settings.packs));
+    room.deck = shuffle(
+      getSongsForPacks(room.settings.packs, room.settings.eraFilter)
+    );
 
     if (prevDifficulty !== room.settings.difficulty) {
       const cats = this.getActiveCategories(room);
@@ -626,7 +713,9 @@ export class RoomManager {
 
   private drawNextSong(room: InternalRoom): SongEntry {
     if (room.deck.length === 0) {
-      room.deck = shuffle(getSongsForPacks(room.settings.packs));
+      room.deck = shuffle(
+        getSongsForPacks(room.settings.packs, room.settings.eraFilter)
+      );
     }
     return room.deck.pop()!;
   }
@@ -716,6 +805,7 @@ export class RoomManager {
     const autoCorrect = evaluateAnswer(round.category, clean, round.song);
     round.answers.set(ref.playerId, {
       rawAnswer: clean,
+      submittedAt: Date.now(),
       autoCorrect,
       isCorrect: autoCorrect,
       gmOverridden: false,
@@ -799,17 +889,89 @@ export class RoomManager {
     this.clearTimers(room);
     if (!room.currentRound) return;
 
-    // Increment correctCount for players who got it right
-    for (const [playerId, ans] of room.currentRound.answers.entries()) {
-      if (ans.isCorrect) {
-        const p = room.players.get(playerId);
-        if (p) p.correctCount += 1;
+    const round = room.currentRound;
+    for (const p of room.players.values()) {
+      const ans = round.answers.get(p.id);
+      if (ans) {
+        p.totalAnsweredCount += 1;
+        if (ans.isCorrect) {
+          p.correctCount += 1;
+          p.currentStreak += 1;
+          if (p.currentStreak > p.bestStreak) p.bestStreak = p.currentStreak;
+          if (round.playStartedAt) {
+            const elapsed = Math.max(200, ans.submittedAt - round.playStartedAt);
+            p.correctTimeSumMs += elapsed;
+            p.correctTimedCount += 1;
+          }
+        } else {
+          p.currentStreak = 0;
+        }
+      } else if (p.connected) {
+        p.currentStreak = 0;
       }
     }
 
     room.phase = 'reveal';
     this.startMarkWindow(room);
     this.broadcastRoom(room);
+  }
+
+  private computeEndGameAwards(room: InternalRoom): EndGameAward[] {
+    const awards: EndGameAward[] = [];
+    const list = Array.from(room.players.values());
+
+    // 1. Fastest average correct answer
+    const timed = list
+      .filter((p) => p.correctTimedCount >= 1)
+      .map((p) => ({
+        player: p,
+        avgMs: p.correctTimeSumMs / p.correctTimedCount,
+      }))
+      .sort((a, b) => a.avgMs - b.avgMs);
+    if (timed[0]) {
+      const sec = (timed[0].avgMs / 1000).toFixed(1).replace('.', ',');
+      awards.push({
+        id: 'fastest',
+        emoji: '⚡',
+        title: 'El más rápido',
+        playerName: timed[0].player.name,
+        detail: `${sec}s de media`,
+      });
+    }
+
+    // 2. Highest accuracy %
+    const accurate = list
+      .filter((p) => p.totalAnsweredCount >= 1 && p.correctCount >= 1)
+      .map((p) => ({
+        player: p,
+        pct: Math.round((p.correctCount / p.totalAnsweredCount) * 100),
+      }))
+      .sort((a, b) => b.pct - a.pct || b.player.correctCount - a.player.correctCount);
+    if (accurate[0]) {
+      awards.push({
+        id: 'accuracy',
+        emoji: '🎯',
+        title: 'Mejor puntería',
+        playerName: accurate[0].player.name,
+        detail: `${accurate[0].pct}% de aciertos`,
+      });
+    }
+
+    // 3. Best consecutive streak
+    const streaks = list
+      .filter((p) => p.bestStreak >= 2)
+      .sort((a, b) => b.bestStreak - a.bestStreak);
+    if (streaks[0]) {
+      awards.push({
+        id: 'streak',
+        emoji: '🔥',
+        title: 'Racha imparable',
+        playerName: streaks[0].name,
+        detail: `${streaks[0].bestStreak} seguidos`,
+      });
+    }
+
+    return awards;
   }
 
   public toggleOverrideAnswer(
@@ -901,15 +1063,30 @@ export class RoomManager {
     cell.marked = true;
     round.markedPlayers.add(player.id);
 
-    const winLine = findWinningLine(player.card);
-    if (winLine) {
-      player.winningLine = winLine;
+    const { won, lines } = checkCardWin(player.card, room.settings.winMode);
+    player.winningLines = lines;
+    player.winningLine = lines[0] ?? null;
+
+    if (won) {
       if (!room.winnerIds.includes(player.id)) {
         room.winnerIds.push(player.id);
       }
+      room.awards = this.computeEndGameAwards(room);
       room.phase = 'finished';
       this.clearTimers(room);
     } else {
+      // Alert the whole room when someone is 1 cell away from BINGO!
+      if (
+        !player.oneAwayAnnounced &&
+        isOneAwayFromBingo(player.card, room.settings.winMode)
+      ) {
+        player.oneAwayAnnounced = true;
+        this.emitRoomNotice(
+          room,
+          `🔥 ¡A ${player.name} solo le falta 1 casilla para BINGO!`
+        );
+      }
+
       // If everyone eligible has now marked, end the 10s timer early!
       const stillPending = Array.from(room.players.values()).some((p) => {
         const a = round.answers.get(p.id);
@@ -948,15 +1125,25 @@ export class RoomManager {
     room.phase = 'lobby';
     room.currentRound = null;
     room.winnerIds = [];
+    room.awards = [];
     room.recentCategories = [];
     room.departedPlayers.clear();
-    room.deck = shuffle(getSongsForPacks(room.settings.packs));
+    room.deck = shuffle(
+      getSongsForPacks(room.settings.packs, room.settings.eraFilter)
+    );
 
     const cats = this.getActiveCategories(room);
     for (const p of room.players.values()) {
       p.card = generateBalancedBingoCard(cats);
       p.winningLine = null;
+      p.winningLines = [];
       p.correctCount = 0;
+      p.totalAnsweredCount = 0;
+      p.currentStreak = 0;
+      p.bestStreak = 0;
+      p.correctTimeSumMs = 0;
+      p.correctTimedCount = 0;
+      p.oneAwayAnnounced = false;
     }
 
     this.broadcastRoom(room);
@@ -976,6 +1163,18 @@ export class RoomManager {
     const text = sanitizeChatText(rawText);
     if (!text) {
       return { ok: false, error: 'Escribe un mensaje antes de enviar.' };
+    }
+
+    // Anti-spoiler guard while a song is actively playing
+    if (
+      room.phase === 'playing' &&
+      room.currentRound &&
+      isChatSpoiler(text, room.currentRound.category, room.currentRound.song)
+    ) {
+      return {
+        ok: false,
+        error: '🤫 ¡Sin spoilers mientras suena la canción!',
+      };
     }
 
     // Sliding-window rate limit per player

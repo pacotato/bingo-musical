@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MODE_CATEGORIES } from '@bingo-musical/shared';
 import {
+  checkCardWin,
   findWinningLine,
   generateBalancedBingoCard,
   getCardProgress,
+  isOneAwayFromBingo,
 } from './bingo.js';
 import { evaluateAnswer } from './matcher.js';
-import { sanitizeChatText } from '../game/RoomManager.js';
+import { isChatSpoiler, sanitizeChatText } from '../game/RoomManager.js';
 import type { SongEntry } from '../data/songs.js';
 
 test('generateBalancedBingoCard produces a valid 5x5 Latin square', () => {
@@ -173,4 +175,42 @@ test('sanitizeChatText strips control/bidi chars, collapses whitespace, and caps
   assert.equal(sanitizeChatText('a'.repeat(300)).length, 200);
   // Plain text like HTML tags is preserved as inert string (React escapes on render)
   assert.equal(sanitizeChatText('<script>alert(1)</script>'), '<script>alert(1)</script>');
+});
+
+test('win modes (one_line, two_lines, full_card) and 1-away alerts work accurately', () => {
+  const card = generateBalancedBingoCard(MODE_CATEGORIES.expert);
+
+  // Mark 4 cells of row 0 -> 1 away from one_line!
+  for (let c = 0; c < 4; c++) card.cells[0][c].marked = true;
+  assert.equal(isOneAwayFromBingo(card, 'one_line'), true);
+  assert.equal(checkCardWin(card, 'one_line').won, false);
+
+  // Complete row 0 -> wins one_line, NOT two_lines
+  card.cells[0][4].marked = true;
+  assert.equal(checkCardWin(card, 'one_line').won, true);
+  assert.equal(checkCardWin(card, 'two_lines').won, false);
+
+  // Mark 4 cells of col 0 (cell 0,0 already marked -> mark r=1,2,3) -> 1 away from two_lines!
+  for (let r = 1; r <= 3; r++) card.cells[r][0].marked = true;
+  assert.equal(isOneAwayFromBingo(card, 'two_lines'), true);
+
+  // Complete col 0 -> wins two_lines, NOT full_card
+  card.cells[4][0].marked = true;
+  assert.equal(checkCardWin(card, 'two_lines').won, true);
+  assert.equal(checkCardWin(card, 'full_card').won, false);
+});
+
+test('isChatSpoiler blocks title, artist and exact year during active round', () => {
+  const song: SongEntry = {
+    id: 'sp-1',
+    title: 'Bohemian Rhapsody',
+    artist: 'Queen',
+    year: 1975,
+    packs: ['rock'],
+    searchQuery: 'Queen Bohemian Rhapsody',
+  };
+  assert.equal(isChatSpoiler('Bohemian Rhapsody', 'exact_year', song), true);
+  assert.equal(isChatSpoiler('es de Queen clarisimo', 'title', song), true);
+  assert.equal(isChatSpoiler('yo diria 1975', 'exact_year', song), true);
+  assert.equal(isChatSpoiler('temazo jaja', 'title', song), false);
 });

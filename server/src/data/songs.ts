@@ -1,4 +1,5 @@
-import type { PackId } from '@bingo-musical/shared';
+import type { EraFilter, PackId } from '@bingo-musical/shared';
+import { EXTRA_SONGS } from './extraSongs.js';
 
 export interface SongEntry {
   id: string;
@@ -11,7 +12,7 @@ export interface SongEntry {
   artistAliases?: string[];
 }
 
-export const SONGS: SongEntry[] = [
+const BASE_SONGS: SongEntry[] = [
   // =========================================================
   // 🌍 HITS INTERNACIONALES (60s - 2020s)
   // =========================================================
@@ -1848,14 +1849,62 @@ export const SONGS: SongEntry[] = [
   },
 ];
 
+const FIESTA_EXISTING_IDS = new Set([
+  'intl-03', 'intl-04', 'intl-05', 'intl-06', 'intl-18', 'intl-21', 'intl-22', 'intl-23',
+  'intl-28', 'intl-33', 'intl-36', 'intl-38', 'intl-39', 'intl-55',
+  'esp-05', 'esp-08', 'esp-12', 'esp-15', 'esp-20', 'esp-21', 'esp-26', 'esp-30',
+  'esp-31', 'esp-32', 'esp-34', 'esp-35', 'esp-36', 'esp-37', 'esp-44',
+]);
+
+const DISNEY_EXISTING_IDS = new Set([
+  'mov-10', 'mov-21', 'mov-30', 'mov-31',
+]);
+
+function enrichBaseSong(song: SongEntry): SongEntry {
+  const packSet = new Set<PackId>(song.packs);
+  // Any non-videogame/non-anime song released in the 80s or 90s joins Puro 80s & 90s
+  if (
+    song.year >= 1980 &&
+    song.year <= 1999 &&
+    !packSet.has('videogames')
+  ) {
+    packSet.add('retro80s90s');
+  }
+  if (FIESTA_EXISTING_IDS.has(song.id)) {
+    packSet.add('fiesta');
+  }
+  if (DISNEY_EXISTING_IDS.has(song.id)) {
+    packSet.add('disney');
+  }
+  return { ...song, packs: Array.from(packSet) };
+}
+
+export const SONGS: SongEntry[] = [
+  ...BASE_SONGS.map(enrichBaseSong),
+  ...EXTRA_SONGS,
+];
+
 export const SONG_BY_ID = new Map<string, SongEntry>(
   SONGS.map((song) => [song.id, song])
 );
 
-export function getSongsForPacks(packs: PackId[]): SongEntry[] {
+export function getSongsForPacks(
+  packs: PackId[],
+  eraFilter: EraFilter = 'all'
+): SongEntry[] {
   const packSet = new Set(packs);
-  const filtered = SONGS.filter((song) =>
+  const byPack = SONGS.filter((song) =>
     song.packs.some((p) => packSet.has(p))
   );
-  return filtered.length > 0 ? filtered : SONGS;
+  const pool = byPack.length > 0 ? byPack : SONGS;
+
+  if (eraFilter === 'classic') {
+    const filtered = pool.filter((s) => s.year < 2000);
+    return filtered.length >= 5 ? filtered : pool;
+  }
+  if (eraFilter === 'modern') {
+    const filtered = pool.filter((s) => s.year >= 2000);
+    return filtered.length >= 5 ? filtered : pool;
+  }
+  return pool;
 }

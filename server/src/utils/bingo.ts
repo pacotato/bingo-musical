@@ -1,4 +1,10 @@
-import type { BingoCard, BingoCell, CategoryId, WinningLine } from '@bingo-musical/shared';
+import type {
+  BingoCard,
+  BingoCell,
+  CategoryId,
+  WinMode,
+  WinningLine,
+} from '@bingo-musical/shared';
 
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -19,8 +25,6 @@ export function generateBalancedBingoCard(categories: CategoryId[]): BingoCard {
     throw new Error(`Expected 5 categories, got ${categories.length}`);
   }
 
-  // Pick a random cyclic shift step (1, 2, 3, or 4) — all are coprime with 5,
-  // producing structurally varied Latin squares (e.g. knight-move patterns too!).
   const steps = [1, 2, 3, 4];
   const step = steps[Math.floor(Math.random() * steps.length)];
 
@@ -50,16 +54,17 @@ export function generateBalancedBingoCard(categories: CategoryId[]): BingoCard {
 }
 
 /**
- * Checks for a winning horizontal row or vertical column (NO diagonals).
+ * Returns ALL completed horizontal rows and vertical columns (NO diagonals).
  */
-export function findWinningLine(card: BingoCard): WinningLine | null {
-  // Check rows
+export function findCompletedLines(card: BingoCard): WinningLine[] {
+  const lines: WinningLine[] = [];
+
   for (let r = 0; r < 5; r++) {
     if (card.cells[r].every((cell) => cell.marked)) {
-      return { type: 'row', index: r };
+      lines.push({ type: 'row', index: r });
     }
   }
-  // Check columns
+
   for (let c = 0; c < 5; c++) {
     let allMarked = true;
     for (let r = 0; r < 5; r++) {
@@ -69,18 +74,71 @@ export function findWinningLine(card: BingoCard): WinningLine | null {
       }
     }
     if (allMarked) {
-      return { type: 'col', index: c };
+      lines.push({ type: 'col', index: c });
     }
   }
-  return null;
+
+  return lines;
+}
+
+/**
+ * Checks for the first winning horizontal row or vertical column (NO diagonals).
+ */
+export function findWinningLine(card: BingoCard): WinningLine | null {
+  return findCompletedLines(card)[0] ?? null;
+}
+
+export function checkCardWin(
+  card: BingoCard,
+  winMode: WinMode
+): { won: boolean; lines: WinningLine[] } {
+  const lines = findCompletedLines(card);
+  if (winMode === 'full_card') {
+    const { markedCount } = getCardProgress(card);
+    return { won: markedCount === 25, lines };
+  }
+  if (winMode === 'two_lines') {
+    return { won: lines.length >= 2, lines };
+  }
+  return { won: lines.length >= 1, lines };
+}
+
+export function isOneAwayFromBingo(card: BingoCard, winMode: WinMode): boolean {
+  const { markedCount, bestLineCount } = getCardProgress(card);
+  const completed = findCompletedLines(card);
+
+  if (winMode === 'full_card') {
+    return markedCount === 24;
+  }
+
+  if (winMode === 'one_line') {
+    return completed.length === 0 && bestLineCount === 4;
+  }
+
+  // two_lines: needs 1 line already completed AND at least one other line with 4/5
+  if (completed.length !== 1) return false;
+  for (let r = 0; r < 5; r++) {
+    const count = card.cells[r].filter((cell) => cell.marked).length;
+    if (count === 4) return true;
+  }
+  for (let c = 0; c < 5; c++) {
+    let count = 0;
+    for (let r = 0; r < 5; r++) {
+      if (card.cells[r][c].marked) count++;
+    }
+    if (count === 4) return true;
+  }
+  return false;
 }
 
 export function getCardProgress(card: BingoCard): {
   markedCount: number;
   bestLineCount: number;
+  completedLinesCount: number;
 } {
   let markedCount = 0;
   let bestLineCount = 0;
+  let completedLinesCount = 0;
 
   for (let r = 0; r < 5; r++) {
     let rowCount = 0;
@@ -90,6 +148,7 @@ export function getCardProgress(card: BingoCard): {
         rowCount++;
       }
     }
+    if (rowCount === 5) completedLinesCount++;
     if (rowCount > bestLineCount) bestLineCount = rowCount;
   }
 
@@ -98,13 +157,17 @@ export function getCardProgress(card: BingoCard): {
     for (let r = 0; r < 5; r++) {
       if (card.cells[r][c].marked) colCount++;
     }
+    if (colCount === 5) completedLinesCount++;
     if (colCount > bestLineCount) bestLineCount = colCount;
   }
 
-  return { markedCount, bestLineCount };
+  return { markedCount, bestLineCount, completedLinesCount };
 }
 
-export function hasUnmarkedCategoryCell(card: BingoCard, category: CategoryId): boolean {
+export function hasUnmarkedCategoryCell(
+  card: BingoCard,
+  category: CategoryId
+): boolean {
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 5; c++) {
       const cell = card.cells[r][c];

@@ -8,11 +8,14 @@ import {
   type WinningLine,
 } from '@bingo-musical/shared';
 
+import { audioController } from '../lib/audioPlayer';
+
 interface BingoBoardProps {
   card: BingoCard;
   difficulty: DifficultyMode;
   selectableCategory?: CategoryId | null;
   winningLine?: WinningLine | null;
+  winningLines?: WinningLine[];
   onSelectCell?: (row: number, col: number) => void;
   compact?: boolean;
 }
@@ -21,14 +24,17 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
   card,
   selectableCategory = null,
   winningLine = null,
+  winningLines = [],
   onSelectCell,
   compact = false,
 }) => {
+  const allWinningLines =
+    winningLines.length > 0 ? winningLines : winningLine ? [winningLine] : [];
+
   const isCellInWinningLine = (r: number, c: number) => {
-    if (!winningLine) return false;
-    return winningLine.type === 'row'
-      ? winningLine.index === r
-      : winningLine.index === c;
+    return allWinningLines.some((line) =>
+      line.type === 'row' ? line.index === r : line.index === c
+    );
   };
 
   return (
@@ -53,7 +59,11 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
               key={`${r}-${c}`}
               type="button"
               disabled={!canTap}
-              onClick={() => canTap && onSelectCell?.(r, c)}
+              onClick={() => {
+                if (!canTap) return;
+                audioController.playMarkSound();
+                onSelectCell?.(r, c);
+              }}
               className={`relative aspect-square flex flex-col items-center justify-center rounded-xl transition-all ${
                 canTap
                   ? 'cell-selectable cursor-pointer scale-[1.03] active:scale-95 z-10 ring-2 ring-white'

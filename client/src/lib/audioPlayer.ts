@@ -320,7 +320,87 @@ class AudioController {
     this.rouletteActiveNodes = [];
   }
 
+  public vibrate(pattern: number | number[]): void {
+    try {
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate(pattern);
+      }
+    } catch {
+      // ignore unsupported platforms (iOS Safari)
+    }
+  }
+
+  public playCorrectSound(): void {
+    this.vibrate([20, 30, 35]);
+    if (this.muted) return;
+    const ctx = this.ensureAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.01;
+    const notes = [523.25, 659.25, 783.99]; // C5 E5 G5
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.07;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.28);
+    });
+  }
+
+  public playWrongSound(): void {
+    this.vibrate(35);
+    if (this.muted) return;
+    const ctx = this.ensureAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.01;
+    const notes = [246.94, 196.0]; // B3 -> G3 gentle descending tone
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.11;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.25);
+    });
+  }
+
+  public playMarkSound(): void {
+    this.vibrate(25);
+    if (this.muted) return;
+    const ctx = this.ensureAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + 0.01;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.exponentialRampToValueAtTime(990, now + 0.07);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.18, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.14);
+  }
+
   public playBingoFanfare(): void {
+    this.vibrate([45, 40, 45, 40, 120]);
     if (this.muted) return;
     const ctx = this.ensureAudioContext();
     if (!ctx) return;

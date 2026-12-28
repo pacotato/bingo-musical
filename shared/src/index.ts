@@ -2,10 +2,18 @@ export type DifficultyMode = 'expert' | 'easy';
 
 export type AudioMode = 'all' | 'host_only';
 
+export type WinMode = 'one_line' | 'two_lines' | 'full_card';
+
+export type EraFilter = 'all' | 'classic' | 'modern';
+
 export type PackId =
   | 'international'
   | 'spanish'
   | 'rock'
+  | 'fiesta'
+  | 'retro80s90s'
+  | 'disney'
+  | 'anime'
   | 'videogames'
   | 'movies';
 
@@ -164,21 +172,45 @@ export interface PackMeta {
 export const MUSIC_PACKS: PackMeta[] = [
   {
     id: 'international',
-    name: 'Hits Internacionales',
+    name: 'Hits Globales',
     emoji: '🌍',
-    description: 'Grandes éxitos pop y dance desde los 60 hasta hoy',
+    description: 'Grandes éxitos pop y dance de todas las épocas',
   },
   {
     id: 'spanish',
-    name: 'Éxitos en Español',
+    name: 'En Español',
     emoji: '🇪🇸',
     description: 'Pop, rock y clásicos imprescindibles en español',
+  },
+  {
+    id: 'fiesta',
+    name: 'Fiesta & Verbena',
+    emoji: '🪩',
+    description: 'Temazos de pista, verano y pachangueo',
+  },
+  {
+    id: 'retro80s90s',
+    name: 'Puro 80s & 90s',
+    emoji: '📻',
+    description: 'Clásicos inmortales de los 80 y los 90',
   },
   {
     id: 'rock',
     name: 'Rock & Himnos',
     emoji: '🎸',
     description: 'Clásicos inmortales del rock y guitarras míticas',
+  },
+  {
+    id: 'disney',
+    name: 'Disney & Infancia',
+    emoji: '🏰',
+    description: 'Canciones inolvidables de Disney y animación',
+  },
+  {
+    id: 'anime',
+    name: 'Anime & Openings',
+    emoji: '🎌',
+    description: 'Openings y bandas sonoras míticas del anime',
   },
   {
     id: 'videogames',
@@ -217,6 +249,8 @@ export interface RoomSettings {
   packs: PackId[];
   audioMode: AudioMode;
   roundDurationSec: number;
+  winMode: WinMode;
+  eraFilter: EraFilter;
 }
 
 export interface PlayerPublic {
@@ -227,11 +261,23 @@ export interface PlayerPublic {
   card: BingoCard;
   markedCount: number;
   bestLineCount: number; // max cells in any single row or col (0..5)
+  completedLinesCount: number;
   winningLine: WinningLine | null;
+  winningLines: WinningLine[];
   hasAnsweredCurrentRound: boolean;
   canMarkThisRound: boolean;
   hasMarkedThisRound: boolean;
   correctCount: number;
+  currentStreak: number;
+  bestStreak: number;
+}
+
+export interface EndGameAward {
+  id: string;
+  emoji: string;
+  title: string;
+  playerName: string;
+  detail: string;
 }
 
 export interface RevealedAnswer {
@@ -284,6 +330,7 @@ export interface RoomPublicState {
   players: PlayerPublic[];
   currentRound: RoundPublicState | null;
   winnerIds: string[];
+  awards: EndGameAward[];
   chatMessages: ChatMessage[];
   serverTime: number;
   remainingSongsInDeck: number;

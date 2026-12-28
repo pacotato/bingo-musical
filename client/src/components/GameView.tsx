@@ -10,6 +10,7 @@ import {
   LogOut,
   Music2,
   Play,
+  QrCode,
   RotateCcw,
   Share2,
   Trophy,
@@ -27,12 +28,14 @@ import { CategoryRoulette } from './CategoryRoulette';
 import { DecadeWheelPicker, YearWheelPicker } from './WheelPicker';
 import { RoomChat } from './RoomChat';
 import { TransferHostModal } from './TransferHostModal';
+import { QrModal } from './QrModal';
 import { audioController } from '../lib/audioPlayer';
 
 interface GameViewProps {
   room: RoomPublicState;
   me: PlayerPublic;
   muted: boolean;
+  copied: boolean;
   audioBlocked: boolean;
   audioPlaying: boolean;
   serverTimeOffsetMs: number;
@@ -53,6 +56,7 @@ export const GameView: React.FC<GameViewProps> = ({
   room,
   me,
   muted,
+  copied,
   audioBlocked,
   audioPlaying,
   serverTimeOffsetMs,
@@ -85,6 +89,7 @@ export const GameView: React.FC<GameViewProps> = ({
   const [showCardDuringPlay, setShowCardDuringPlay] = useState(false);
   const [revealTab, setRevealTab] = useState<'board' | 'answers'>('board');
   const [showTransferModal, setShowTransferModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const canTransferHost =
     me.isHost && room.players.some((p) => p.id !== me.id && p.connected);
@@ -212,6 +217,23 @@ export const GameView: React.FC<GameViewProps> = ({
     [round?.answers, me.id]
   );
 
+  // Subtle sound & haptic feedback once per round reveal
+  const soundRoundRef = React.useRef<number>(0);
+  useEffect(() => {
+    if (
+      room.phase === 'reveal' &&
+      round &&
+      soundRoundRef.current !== round.roundNumber
+    ) {
+      soundRoundRef.current = round.roundNumber;
+      if (myRevealAnswer?.isCorrect) {
+        audioController.playCorrectSound();
+      } else {
+        audioController.playWrongSound();
+      }
+    }
+  }, [room.phase, round?.roundNumber, myRevealAnswer?.isCorrect]);
+
   const isTextCategory =
     round?.category === 'title' || round?.category === 'artist';
 
@@ -277,6 +299,16 @@ export const GameView: React.FC<GameViewProps> = ({
                 <Crown className="h-4 w-4" />
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowQrModal(true)}
+              aria-label="Código QR"
+              title="Código QR"
+              className="rounded-xl bg-white/[0.05] p-2 text-white/55 hover:text-white transition"
+            >
+              <QrCode className="h-4 w-4" />
+            </button>
 
             <button
               type="button"
@@ -759,6 +791,7 @@ export const GameView: React.FC<GameViewProps> = ({
                         : null
                     }
                     winningLine={me.winningLine}
+                    winningLines={me.winningLines}
                     onSelectCell={onMarkCell}
                   />
                 </div>
@@ -895,7 +928,34 @@ export const GameView: React.FC<GameViewProps> = ({
                   card={winners[0].card}
                   difficulty={room.settings.difficulty}
                   winningLine={winners[0].winningLine}
+                  winningLines={winners[0].winningLines}
                 />
+              </section>
+            )}
+
+            {room.awards.length > 0 && (
+              <section className="grid grid-cols-1 gap-2">
+                {room.awards.map((award) => (
+                  <div
+                    key={award.id}
+                    className="flex items-center justify-between rounded-2xl bg-white/[0.045] px-4 py-3 ring-1 ring-white/[0.07]"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-lg leading-none">{award.emoji}</span>
+                      <div>
+                        <div className="text-xs font-bold text-white">
+                          {award.title}
+                        </div>
+                        <div className="text-[11px] text-white/50">
+                          {award.playerName}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-bold text-amber-300">
+                      {award.detail}
+                    </span>
+                  </div>
+                ))}
               </section>
             )}
 
@@ -984,6 +1044,14 @@ export const GameView: React.FC<GameViewProps> = ({
         myPlayerId={me.id}
         onSelectPlayer={onTransferHost}
         onClose={() => setShowTransferModal(false)}
+      />
+
+      <QrModal
+        open={showQrModal}
+        roomCode={room.code}
+        copied={copied}
+        onShareLink={onShareLink}
+        onClose={() => setShowQrModal(false)}
       />
     </div>
   );

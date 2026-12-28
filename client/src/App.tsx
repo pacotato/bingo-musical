@@ -333,6 +333,7 @@ export const App: React.FC = () => {
           room={room}
           me={me}
           muted={muted}
+          copied={copied}
           audioBlocked={audioBlocked}
           audioPlaying={audioPlaying}
           serverTimeOffsetMs={serverTimeOffsetMs}

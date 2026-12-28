@@ -8,6 +8,7 @@ import {
   Grid3X3,
   LogOut,
   Play,
+  QrCode,
   Share2,
   SlidersHorizontal,
   Volume2,
@@ -19,15 +20,18 @@ import {
   MUSIC_PACKS,
   type AudioMode,
   type DifficultyMode,
+  type EraFilter,
   type PackId,
   type PlayerPublic,
   type RoomPublicState,
   type RoomSettings,
+  type WinMode,
 } from '@bingo-musical/shared';
 import { BingoBoard } from './BingoBoard';
 import { AboutBadge } from './AboutBadge';
 import { RoomChat } from './RoomChat';
 import { TransferHostModal } from './TransferHostModal';
+import { QrModal } from './QrModal';
 import { audioController } from '../lib/audioPlayer';
 
 interface LobbyViewProps {
@@ -61,9 +65,24 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showCardPreview, setShowCardPreview] = useState(false);
   const [showTransferModal, setShowTransferModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const canTransferHost =
     me.isHost && room.players.some((p) => p.id !== me.id && p.connected);
+
+  const winModeLabel =
+    room.settings.winMode === 'two_lines'
+      ? '2 líneas'
+      : room.settings.winMode === 'full_card'
+      ? 'Cartón'
+      : '1 línea';
+
+  const eraLabel =
+    room.settings.eraFilter === 'classic'
+      ? '<2000'
+      : room.settings.eraFilter === 'modern'
+      ? '2000+'
+      : 'Todas';
 
   useEffect(() => {
     fetch('/api/packs')
@@ -160,27 +179,39 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onShareLink}
-              className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-950 active:scale-95 transition shrink-0"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-4 w-4 text-emerald-600" />
-                  <span>Copiado</span>
-                </>
-              ) : (
-                <>
-                  {canNativeShare ? (
-                    <Share2 className="h-4 w-4" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                  <span>Invitar</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowQrModal(true)}
+                aria-label="Mostrar código QR"
+                title="Código QR"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.08] text-white/85 hover:bg-white/15 active:scale-95 transition"
+              >
+                <QrCode className="h-4 w-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onShareLink}
+                className="flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-950 active:scale-95 transition"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-600" />
+                    <span>Copiado</span>
+                  </>
+                ) : (
+                  <>
+                    {canNativeShare ? (
+                      <Share2 className="h-4 w-4" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                    <span>Invitar</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="mt-4 border-t border-white/[0.07] pt-3">
@@ -323,10 +354,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <span>
                   Opciones ·{' '}
                   <span className="text-white/50">
-                    {room.settings.audioMode === 'host_only'
-                      ? 'Solo anfitrión'
-                      : 'Audio en todos'}{' '}
-                    · {room.settings.roundDurationSec}s
+                    {winModeLabel} · {eraLabel} · {room.settings.roundDurationSec}s
                   </span>
                 </span>
               </span>
@@ -339,6 +367,70 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
             {showAdvanced && (
               <div className="space-y-4 border-t border-white/[0.07] px-4 py-3.5">
+                <div>
+                  <div className="mb-1.5 text-[11px] font-medium text-white/50">
+                    Objetivo para ganar
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'one_line' as WinMode, label: '1 línea' },
+                        { id: 'two_lines' as WinMode, label: '2 líneas' },
+                        { id: 'full_card' as WinMode, label: 'Cartón lleno' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = room.settings.winMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!me.isHost}
+                          onClick={() => onUpdateSettings({ winMode: opt.id })}
+                          className={`rounded-xl px-2 py-2 text-xs font-semibold transition ${
+                            active
+                              ? 'bg-pink-500/25 text-white ring-1 ring-pink-400/50'
+                              : 'bg-white/[0.04] text-white/55'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 text-[11px] font-medium text-white/50">
+                    Época musical
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { id: 'all' as EraFilter, label: 'Todas' },
+                        { id: 'classic' as EraFilter, label: 'Antes 2000' },
+                        { id: 'modern' as EraFilter, label: '2000 – hoy' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = room.settings.eraFilter === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={!me.isHost}
+                          onClick={() => onUpdateSettings({ eraFilter: opt.id })}
+                          className={`rounded-xl px-2 py-2 text-xs font-semibold transition ${
+                            active
+                              ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/45'
+                              : 'bg-white/[0.04] text-white/55'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div>
                   <div className="mb-1.5 text-[11px] font-medium text-white/50">
                     Reproducción de audio
@@ -469,6 +561,14 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         myPlayerId={me.id}
         onSelectPlayer={onTransferHost}
         onClose={() => setShowTransferModal(false)}
+      />
+
+      <QrModal
+        open={showQrModal}
+        roomCode={room.code}
+        copied={copied}
+        onShareLink={onShareLink}
+        onClose={() => setShowQrModal(false)}
       />
     </div>
   );
