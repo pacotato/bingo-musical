@@ -33,9 +33,14 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
     options.findIndex((o) => o.value === value)
   );
 
-  // Repeat options 5 times so scrolling can seamlessly wrap around infinitely
   const repeatedItems = useMemo(() => {
-    const list: Array<{ key: string; copy: number; optIdx: number; value: number; label: string }> = [];
+    const list: Array<{
+      key: string;
+      copy: number;
+      optIdx: number;
+      value: number;
+      label: string;
+    }> = [];
     for (let copy = 0; copy < COPIES; copy++) {
       for (let optIdx = 0; optIdx < count; optIdx++) {
         const opt = options[optIdx];
@@ -53,13 +58,13 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
 
   const setProgrammaticGuard = (ms: number) => {
     isProgrammaticRef.current = true;
-    if (programmaticTimerRef.current) window.clearTimeout(programmaticTimerRef.current);
+    if (programmaticTimerRef.current)
+      window.clearTimeout(programmaticTimerRef.current);
     programmaticTimerRef.current = window.setTimeout(() => {
       isProgrammaticRef.current = false;
     }, ms);
   };
 
-  // Position in the center copy on mount or when options length changes
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || count === 0) return;
@@ -68,7 +73,6 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
     el.scrollTop = centerTop;
   }, [count]);
 
-  // Sync scroll position if `value` changes externally (e.g. reset on new round or button tap)
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || count === 0) return;
@@ -76,7 +80,6 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
     const currentOptIdx = ((currentRawIdx % count) + count) % count;
     if (currentOptIdx === selectedIndex) return;
 
-    // Pick shortest circular step from currentRawIdx to selectedIndex
     let delta = selectedIndex - currentOptIdx;
     if (delta > count / 2) delta -= count;
     if (delta < -count / 2) delta += count;
@@ -87,7 +90,6 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
     setProgrammaticGuard(240);
     el.scrollTo({ top: targetTop, behavior: 'smooth' });
 
-    // Re-center silently after smooth scroll finishes
     window.setTimeout(() => {
       const node = scrollRef.current;
       if (!node) return;
@@ -104,7 +106,6 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
     if (!el || count === 0 || isProgrammaticRef.current) return;
 
     const cyclePx = count * ITEM_HEIGHT;
-    // Keep user safely away from top/bottom hard edges while dragging continuously
     if (el.scrollTop < cyclePx * 0.75) {
       setProgrammaticGuard(40);
       el.scrollTop += cyclePx * 2;
@@ -120,7 +121,6 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
       const rawIdx = Math.round(node.scrollTop / ITEM_HEIGHT);
       const wrappedIdx = ((rawIdx % count) + count) % count;
 
-      // Silently recenter to the middle copy so subsequent spins always have room
       const centerTop = (CENTER_COPY * count + wrappedIdx) * ITEM_HEIGHT;
       if (Math.abs(node.scrollTop - centerTop) > 1) {
         setProgrammaticGuard(60);
@@ -133,7 +133,6 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
     }, 85);
   };
 
-  // Infinite circular step for chevron buttons (0 -> 9 and 9 -> 0)
   const step = (delta: number) => {
     if (count === 0) return;
     const nextIdx = (selectedIndex + delta + count) % count;
@@ -162,20 +161,18 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
         type="button"
         onClick={() => step(-1)}
         aria-label={`Anterior ${ariaLabel}`}
-        className="flex h-9 w-full items-center justify-center rounded-t-xl bg-white/5 text-white/80 active:bg-white/20 hover:bg-white/10 transition"
+        className="flex h-8 w-full items-center justify-center rounded-t-2xl bg-white/[0.04] text-white/55 hover:text-white active:bg-white/10 transition"
       >
-        <ChevronUp className="h-5 w-5" />
+        <ChevronUp className="h-4 w-4" />
       </button>
 
-      <div className="relative h-[144px] w-full overflow-hidden bg-slate-950/90 border-x border-white/10">
-        {/* Highlight center window */}
+      <div className="relative h-[144px] w-full overflow-hidden bg-white/[0.025]">
         <div
-          className="pointer-events-none absolute inset-x-1 top-1/2 -translate-y-1/2 h-[48px] rounded-xl border-2 bg-white/10"
-          style={{ borderColor: accentColor }}
+          className="pointer-events-none absolute inset-x-1 top-1/2 -translate-y-1/2 h-[48px] rounded-xl bg-white/[0.07]"
+          style={{ boxShadow: `inset 0 0 0 1.5px ${accentColor}cc` }}
         />
-        {/* Top & bottom fade masks */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-slate-950 to-transparent z-10" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-950 to-transparent z-10" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-11 bg-gradient-to-b from-[#0b0c14] to-transparent z-10" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-[#0b0c14] to-transparent z-10" />
 
         <div
           ref={scrollRef}
@@ -193,8 +190,8 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
                 onClick={() => onChange(item.value)}
                 className={`flex h-[48px] w-full snap-center items-center justify-center font-mono font-bold transition-all ${
                   active
-                    ? 'text-2xl text-white scale-105'
-                    : 'text-lg text-white/35 scale-95'
+                    ? 'text-2xl text-white'
+                    : 'text-lg text-white/25'
                 }`}
               >
                 {item.label}
@@ -208,9 +205,9 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
         type="button"
         onClick={() => step(1)}
         aria-label={`Siguiente ${ariaLabel}`}
-        className="flex h-9 w-full items-center justify-center rounded-b-xl bg-white/5 text-white/80 active:bg-white/20 hover:bg-white/10 transition"
+        className="flex h-8 w-full items-center justify-center rounded-b-2xl bg-white/[0.04] text-white/55 hover:text-white active:bg-white/10 transition"
       >
-        <ChevronDown className="h-5 w-5" />
+        <ChevronDown className="h-4 w-4" />
       </button>
     </div>
   );
@@ -231,9 +228,9 @@ export const YearWheelPicker: React.FC<YearWheelPickerProps> = ({
   accentColor = '#f59e0b',
 }) => {
   const clampedYear = Math.max(MIN_YEAR, Math.min(MAX_YEAR, year));
-  const century = Math.floor(clampedYear / 100); // 19 or 20
-  const decadeDigit = Math.floor((clampedYear % 100) / 10); // 0..9
-  const unitDigit = clampedYear % 10; // 0..9
+  const century = Math.floor(clampedYear / 100);
+  const decadeDigit = Math.floor((clampedYear % 100) / 10);
+  const unitDigit = clampedYear % 10;
 
   const centuryOptions = useMemo(
     () => [
@@ -258,7 +255,11 @@ export const YearWheelPicker: React.FC<YearWheelPickerProps> = ({
     [maxUnit]
   );
 
-  const updateParts = (nextCentury: number, nextDecade: number, nextUnit: number) => {
+  const updateParts = (
+    nextCentury: number,
+    nextDecade: number,
+    nextUnit: number
+  ) => {
     let d = nextDecade;
     let u = nextUnit;
     if (nextCentury === 19 && d < 5) d = 5;
@@ -269,37 +270,31 @@ export const YearWheelPicker: React.FC<YearWheelPickerProps> = ({
   };
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="flex items-center justify-center gap-2">
-        <DrumColumn
-          options={centuryOptions}
-          value={century}
-          onChange={(c) => updateParts(c, decadeDigit, unitDigit)}
-          widthClass="w-24"
-          accentColor={accentColor}
-          ariaLabel="Siglo"
-        />
-        <DrumColumn
-          options={decadeOptions}
-          value={decadeDigit}
-          onChange={(d) => updateParts(century, d, unitDigit)}
-          widthClass="w-20"
-          accentColor={accentColor}
-          ariaLabel="Década"
-        />
-        <DrumColumn
-          options={unitOptions}
-          value={unitDigit}
-          onChange={(u) => updateParts(century, decadeDigit, u)}
-          widthClass="w-20"
-          accentColor={accentColor}
-          ariaLabel="Año"
-        />
-      </div>
-      <div className="text-xs text-white/50">
-        Ruedas circulares · Año seleccionado:{' '}
-        <span className="font-mono font-bold text-white">{clampedYear}</span>
-      </div>
+    <div className="flex items-center justify-center gap-2 py-1">
+      <DrumColumn
+        options={centuryOptions}
+        value={century}
+        onChange={(c) => updateParts(c, decadeDigit, unitDigit)}
+        widthClass="w-24"
+        accentColor={accentColor}
+        ariaLabel="Siglo"
+      />
+      <DrumColumn
+        options={decadeOptions}
+        value={decadeDigit}
+        onChange={(d) => updateParts(century, d, unitDigit)}
+        widthClass="w-20"
+        accentColor={accentColor}
+        ariaLabel="Década"
+      />
+      <DrumColumn
+        options={unitOptions}
+        value={unitDigit}
+        onChange={(u) => updateParts(century, decadeDigit, u)}
+        widthClass="w-20"
+        accentColor={accentColor}
+        ariaLabel="Año"
+      />
     </div>
   );
 };
@@ -325,7 +320,7 @@ export const DecadeWheelPicker: React.FC<DecadeWheelPickerProps> = ({
   const normalized = DECADES.includes(decade) ? decade : 1990;
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-2 py-1">
       <DrumColumn
         options={options}
         value={normalized}
@@ -334,12 +329,9 @@ export const DecadeWheelPicker: React.FC<DecadeWheelPickerProps> = ({
         accentColor={accentColor}
         ariaLabel="Década"
       />
-      <div className="text-xs text-white/50">
-        Década elegida:{' '}
-        <span className="font-mono font-bold text-white">
-          {normalized} – {normalized + 9}
-        </span>
-      </div>
+      <span className="font-mono text-xs text-white/40">
+        {normalized} – {normalized + 9}
+      </span>
     </div>
   );
 };

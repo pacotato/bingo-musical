@@ -186,7 +186,7 @@ class AudioController {
   }
 
   /**
-   * Upbeat disco gameshow jingle + decelerating wheel ticks + landing fanfare (~3.1s).
+   * Upbeat disco gameshow jingle + decelerating wheel ticks + landing fanfare (~4.8s).
    * Synthesized cleanly via Web Audio API with zero network delay.
    */
   public playRouletteMusic(): void {
@@ -202,16 +202,22 @@ class AudioController {
     master.connect(ctx.destination);
     this.rouletteActiveNodes.push(master);
 
-    // Cheerful funky disco arpeggio notes (Hz) across ~2.75s (16 steps @ 165ms)
+    // Cheerful funky disco arpeggio notes (Hz) across ~4.65s (28 steps @ 165ms)
     const melody = [
       523.25, 659.25, 783.99, 1046.5, // C5 E5 G5 C6
       587.33, 698.46, 880.0, 1174.66, // D5 F5 A5 D6
       659.25, 783.99, 987.77, 1318.51, // E5 G5 B5 E6
-      783.99, 987.77, 1174.66, 1567.98, // G5 B5 D6 G6
+      587.33, 783.99, 987.77, 1174.66, // D5 G5 B5 D6
+      523.25, 659.25, 783.99, 1046.5, // C5 E5 G5 C6
+      659.25, 783.99, 987.77, 1318.51, // E5 G5 B5 E6
+      783.99, 987.77, 1174.66, 1567.98, // G5 B5 D6 G6 (climax!)
     ];
     const bass = [
       130.81, 130.81, 196.0, 130.81,
       146.83, 146.83, 220.0, 146.83,
+      164.81, 164.81, 246.94, 164.81,
+      146.83, 146.83, 196.0, 146.83,
+      130.81, 130.81, 196.0, 130.81,
       164.81, 164.81, 246.94, 164.81,
       196.0, 196.0, 246.94, 196.0,
     ];
@@ -220,13 +226,12 @@ class AudioController {
     melody.forEach((freq, i) => {
       const t = now + i * stepSec;
 
-      // Bright synth pluck
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, t);
       gain.gain.setValueAtTime(0.001, t);
-      gain.gain.linearRampToValueAtTime(0.32, t + 0.015);
+      gain.gain.linearRampToValueAtTime(0.3, t + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, t + stepSec * 0.88);
       osc.connect(gain);
       gain.connect(master);
@@ -234,14 +239,13 @@ class AudioController {
       osc.stop(t + stepSec);
       this.rouletteActiveNodes.push(osc, gain);
 
-      // Bouncy disco bass on every 2nd step
       if (i % 2 === 0) {
         const bOsc = ctx.createOscillator();
         const bGain = ctx.createGain();
         bOsc.type = 'sine';
         bOsc.frequency.setValueAtTime(bass[i], t);
         bGain.gain.setValueAtTime(0.001, t);
-        bGain.gain.linearRampToValueAtTime(0.4, t + 0.015);
+        bGain.gain.linearRampToValueAtTime(0.38, t + 0.015);
         bGain.gain.exponentialRampToValueAtTime(0.001, t + stepSec * 1.4);
         bOsc.connect(bGain);
         bGain.connect(master);
@@ -251,10 +255,10 @@ class AudioController {
       }
     });
 
-    // Decelerating roulette peg clicks synced to the wheel's 2.9s spin curve
+    // Decelerating roulette peg clicks synced to the 4.8s spin curve
     const tickTimes = [
-      0.06, 0.13, 0.2, 0.28, 0.37, 0.47, 0.58, 0.7, 0.84,
-      1.0, 1.18, 1.38, 1.62, 1.9, 2.22, 2.58,
+      0.06, 0.13, 0.2, 0.28, 0.37, 0.47, 0.58, 0.7, 0.84, 0.99,
+      1.16, 1.35, 1.56, 1.8, 2.07, 2.38, 2.74, 3.16, 3.65, 4.22,
     ];
     tickTimes.forEach((offset, idx) => {
       const t = now + offset;
@@ -263,7 +267,7 @@ class AudioController {
       osc.type = 'square';
       osc.frequency.setValueAtTime(900 + (idx % 2) * 260, t);
       osc.frequency.exponentialRampToValueAtTime(280, t + 0.025);
-      g.gain.setValueAtTime(0.16, t);
+      g.gain.setValueAtTime(0.15, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
       osc.connect(g);
       g.connect(master);
@@ -272,28 +276,28 @@ class AudioController {
       this.rouletteActiveNodes.push(osc, g);
     });
 
-    // Celebratory "Ta-da!" landing chord at 2.85s
-    const landTime = now + 2.85;
-    const chord = [523.25, 659.25, 783.99, 1046.5];
+    // Celebratory "Ta-da!" landing chord right when the big category card appears (4.78s)
+    const landTime = now + 4.78;
+    const chord = [523.25, 659.25, 783.99, 1046.5, 1318.51];
     chord.forEach((freq, idx) => {
-      const t = landTime + idx * 0.03;
+      const t = landTime + idx * 0.035;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq, t);
       g.gain.setValueAtTime(0.001, t);
       g.gain.linearRampToValueAtTime(0.28, t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
       osc.connect(g);
       g.connect(master);
       osc.start(t);
-      osc.stop(t + 0.48);
+      osc.stop(t + 0.65);
       this.rouletteActiveNodes.push(osc, g);
     });
 
     const cleanupId = window.setTimeout(() => {
       this.rouletteActiveNodes = [];
-    }, 3600);
+    }, 5800);
     this.rouletteTimers.push(cleanupId);
   }
 

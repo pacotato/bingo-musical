@@ -78,7 +78,7 @@ const DEFAULT_SETTINGS: RoomSettings = {
   roundDurationSec: 25,
 };
 
-const SPIN_DURATION_MS = 3400;
+const SPIN_DURATION_MS = 8000; // 4.8s roulette spin + 3.2s bold category reveal
 const ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
