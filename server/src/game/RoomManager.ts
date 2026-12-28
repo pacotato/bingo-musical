@@ -62,6 +62,7 @@ interface InternalRoom {
   phase: GamePhase;
   settings: RoomSettings;
   players: Map<string, InternalPlayer>; // keyed by playerId
+  departedPlayers: Map<string, InternalPlayer>; // keyed by sessionToken (preserves card & score if they rejoin mid-game)
   deck: SongEntry[];
   recentCategories: CategoryId[];
   currentRound: InternalRound | null;
@@ -318,6 +319,7 @@ export class RoomManager {
       phase: 'lobby',
       settings,
       players: new Map([[playerId, hostPlayer]]),
+      departedPlayers: new Map(),
       deck: shuffle(getSongsForPacks(settings.packs)),
       recentCategories: [],
       currentRound: null,
@@ -377,7 +379,7 @@ export class RoomManager {
       return { ok: false, error: 'Introduce un apodo de al menos 2 caracteres.' };
     }
 
-    // Strict duplicate nickname check (case-insensitive)
+    // Strict duplicate nickname check (case-insensitive) among active players
     const nameKey = normalizeNameKey(cleanName);
     const duplicate = Array.from(room.players.values()).some(
       (p) => normalizeNameKey(p.name) === nameKey
@@ -389,13 +391,42 @@ export class RoomManager {
       };
     }
 
+    // If this player previously left mid-game, restore their saved bingo card & score!
+    const departedBySession = room.departedPlayers.get(sessionToken);
+    const departedByName = !departedBySession
+      ? Array.from(room.departedPlayers.values()).find(
+          (p) => normalizeNameKey(p.name) === nameKey
+        )
+      : undefined;
+    const restored = departedBySession ?? departedByName;
+
+    if (restored) {
+      room.departedPlayers.delete(restored.sessionToken);
+      restored.sessionToken = sessionToken;
+      restored.socketId = socketId;
+      restored.name = cleanName;
+      restored.connected = true;
+      restored.isHost = room.players.size === 0;
+      room.players.set(restored.id, restored);
+      this.socketIndex.set(socketId, { roomCode: code, playerId: restored.id });
+      this.io.sockets.sockets.get(socketId)?.join(code);
+
+      this.broadcastRoom(room);
+      return {
+        ok: true,
+        roomCode: code,
+        playerId: restored.id,
+        state: this.getRoomState(room),
+      };
+    }
+
     const playerId = crypto.randomUUID();
     const newPlayer: InternalPlayer = {
       id: playerId,
       sessionToken,
       socketId,
       name: cleanName,
-      isHost: false,
+      isHost: room.players.size === 0,
       connected: true,
       card: generateBalancedBingoCard(this.getActiveCategories(room)),
       winningLine: null,
@@ -781,6 +812,7 @@ export class RoomManager {
     room.currentRound = null;
     room.winnerIds = [];
     room.recentCategories = [];
+    room.departedPlayers.clear();
     room.deck = shuffle(getSongsForPacks(room.settings.packs));
 
     const cats = this.getActiveCategories(room);
@@ -808,13 +840,21 @@ export class RoomManager {
     this.io.sockets.sockets.get(socketId)?.leave(room.code);
     room.players.delete(player.id);
 
+    // If leaving mid-game, archive their card & score so they can resume if they rejoin
+    if (room.phase !== 'lobby') {
+      player.connected = false;
+      player.socketId = null;
+      player.isHost = false;
+      room.departedPlayers.set(player.sessionToken, player);
+    }
+
     if (room.players.size === 0) {
       this.clearTimers(room);
       this.rooms.delete(room.code);
       return;
     }
 
-    if (player.isHost) {
+    if (player.isHost || !Array.from(room.players.values()).some((p) => p.isHost)) {
       const nextHost =
         Array.from(room.players.values()).find((p) => p.connected) ??
         Array.from(room.players.values())[0];

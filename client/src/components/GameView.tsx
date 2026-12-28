@@ -656,19 +656,33 @@ export const GameView: React.FC<GameViewProps> = ({
 
                 {round.answers.map((ans) => {
                   const p = room.players.find((pl) => pl.id === ans.playerId);
+                  const isOnline = p?.connected ?? false;
                   return (
                     <div
                       key={ans.playerId}
-                      className="flex items-center justify-between gap-3 rounded-2xl bg-white/[0.04] px-3.5 py-2.5 ring-1 ring-white/[0.06]"
+                      className={`flex items-center justify-between gap-3 rounded-2xl bg-white/[0.04] px-3.5 py-2.5 ring-1 ring-white/[0.06] transition-opacity ${
+                        isOnline ? 'opacity-100' : 'opacity-60'
+                      }`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
+                          <span
+                            title={isOnline ? 'En línea' : 'Desconectado'}
+                            className={`h-2 w-2 rounded-full shrink-0 ${
+                              isOnline ? 'bg-emerald-400' : 'bg-rose-500'
+                            }`}
+                          />
                           {p?.isHost && (
                             <Crown className="h-3 w-3 text-amber-400 shrink-0" />
                           )}
                           <span className="truncate text-sm font-semibold text-white">
                             {ans.playerName}
                           </span>
+                          {!isOnline && (
+                            <span className="text-[10px] font-medium text-rose-400">
+                              Offline
+                            </span>
+                          )}
                           {p && p.bestLineCount >= 4 && (
                             <span className="rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
                               4/5
@@ -774,6 +788,12 @@ export const GameView: React.FC<GameViewProps> = ({
                     <span className="font-mono text-xs text-white/35">
                       #{idx + 1}
                     </span>
+                    <span
+                      title={p.connected ? 'En línea' : 'Desconectado'}
+                      className={`h-2 w-2 rounded-full shrink-0 ${
+                        p.connected ? 'bg-emerald-400' : 'bg-rose-500'
+                      }`}
+                    />
                     <span>{p.name}</span>
                   </div>
                   <span className="text-xs text-white/50">

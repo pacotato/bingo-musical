@@ -177,8 +177,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      p.connected ? 'bg-emerald-400' : 'bg-white/25'
+                    title={p.connected ? 'En línea' : 'Desconectado'}
+                    className={`h-2 w-2 rounded-full shrink-0 ${
+                      p.connected ? 'bg-emerald-400' : 'bg-rose-500'
                     }`}
                   />
                   {p.isHost && <Crown className="h-3 w-3 text-amber-400" />}
