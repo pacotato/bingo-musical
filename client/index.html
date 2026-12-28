@@ -14,8 +14,18 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('bm_theme');
+          var isLight = saved ? saved === 'light' : window.matchMedia('(prefers-color-scheme: light)').matches;
+          document.documentElement.classList.toggle('light', isLight);
+          document.documentElement.classList.toggle('dark', !isLight);
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#0a0817] text-white antialiased selection:bg-pink-500/40">
+  <body class="antialiased selection:bg-pink-500/40">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

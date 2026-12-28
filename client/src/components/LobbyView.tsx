@@ -36,6 +36,7 @@ import { HostMenuModal } from './HostMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { QrModal } from './QrModal';
 import { LanguagePicker } from './LanguagePicker';
+import { ThemeToggle } from './ThemeToggle';
 import { audioController } from '../lib/audioPlayer';
 import { useI18n } from '../lib/i18n';
 
@@ -167,6 +168,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               )}
             </button>
 
+            <ThemeToggle />
             <LanguagePicker />
 
             {me.isHost && (

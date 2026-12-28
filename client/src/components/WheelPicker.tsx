@@ -171,8 +171,19 @@ const DrumColumn: React.FC<DrumColumnProps> = ({
           className="pointer-events-none absolute inset-x-1 top-1/2 -translate-y-1/2 h-[48px] rounded-xl bg-white/[0.07]"
           style={{ boxShadow: `inset 0 0 0 1.5px ${accentColor}cc` }}
         />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-11 bg-gradient-to-b from-[#0b0c14] to-transparent z-10" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-[#0b0c14] to-transparent z-10" />
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-11 z-10"
+          style={{
+            background:
+              'linear-gradient(to bottom, var(--bg-page), transparent)',
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-11 z-10"
+          style={{
+            background: 'linear-gradient(to top, var(--bg-page), transparent)',
+          }}
+        />
 
         <div
           ref={scrollRef}

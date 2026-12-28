@@ -31,6 +31,7 @@ import { RoomChat } from './RoomChat';
 import { HostMenuModal } from './HostMenuModal';
 import { QrModal } from './QrModal';
 import { LanguagePicker } from './LanguagePicker';
+import { ThemeToggle } from './ThemeToggle';
 import { audioController } from '../lib/audioPlayer';
 import { useI18n } from '../lib/i18n';
 
@@ -344,6 +345,7 @@ export const GameView: React.FC<GameViewProps> = ({
               )}
             </button>
 
+            <ThemeToggle />
             <LanguagePicker />
 
             {me.isHost && (
@@ -438,7 +440,7 @@ export const GameView: React.FC<GameViewProps> = ({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-white"
+                  className="on-color inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-white"
                   style={{ backgroundColor: catMeta.colorHex }}
                 >
                   {catStr.label}
@@ -504,7 +506,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   <button
                     type="submit"
                     disabled={!textAnswer.trim()}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold text-white shadow-lg active:scale-[0.98] disabled:opacity-35 transition"
+                    className="on-color flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold text-white shadow-lg active:scale-[0.98] disabled:opacity-35 transition"
                     style={{ backgroundColor: catMeta.colorHex }}
                   >
                     <CheckCircle2 className="h-5 w-5" />
@@ -527,7 +529,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSendAnswer()}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold text-white shadow-lg active:scale-[0.98] transition"
+                    className="on-color flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold text-white shadow-lg active:scale-[0.98] transition"
                     style={{ backgroundColor: catMeta.colorHex }}
                   >
                     <CheckCircle2 className="h-5 w-5" />
@@ -550,7 +552,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSendAnswer()}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold text-white shadow-lg active:scale-[0.98] transition"
+                    className="on-color flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold text-white shadow-lg active:scale-[0.98] transition"
                     style={{ backgroundColor: catMeta.colorHex }}
                   >
                     <CheckCircle2 className="h-5 w-5" />

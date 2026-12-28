@@ -6,6 +6,7 @@ import {
   type DifficultyMode,
 } from '@bingo-musical/shared';
 import { useI18n } from '../lib/i18n';
+import { useTheme } from '../lib/theme';
 
 interface CategoryRouletteProps {
   difficulty: DifficultyMode;
@@ -21,6 +22,9 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
   roundNumber,
 }) => {
   const { t } = useI18n();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
+  const strokeBg = isLight ? '#f4f6fb' : '#0b0c14';
   const categories = MODE_CATEGORIES[difficulty];
   const sliceAngle = 360 / categories.length;
   const targetIndex = Math.max(0, categories.indexOf(targetCategory));
@@ -101,8 +105,12 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
       >
         <div className="relative flex w-full max-w-[390px] aspect-square items-center justify-center">
           {/* Top pointer */}
-          <div className="absolute -top-2 left-1/2 z-20 -translate-x-1/2 drop-shadow-[0_3px_8px_rgba(0,0,0,0.8)]">
-            <div className="h-0 w-0 border-x-[14px] border-t-[24px] border-x-transparent border-t-white" />
+          <div className="absolute -top-2 left-1/2 z-20 -translate-x-1/2 drop-shadow-[0_3px_8px_rgba(0,0,0,0.45)]">
+            <div
+              className={`h-0 w-0 border-x-[14px] border-t-[24px] border-x-transparent ${
+                isLight ? 'border-t-slate-900' : 'border-t-white'
+              }`}
+            />
           </div>
 
           <div
@@ -136,7 +144,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
                     <path
                       d={describeWedge(140, 140, 136, startAngle, endAngle)}
                       fill={cat.colorHex}
-                      stroke="#0b0c14"
+                      stroke={strokeBg}
                       strokeWidth="3"
                     />
                     <text
@@ -169,8 +177,8 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
                 cx="140"
                 cy="140"
                 r="22"
-                fill="#0b0c14"
-                stroke="rgba(255,255,255,0.85)"
+                fill={strokeBg}
+                stroke={isLight ? '#0f172a' : 'rgba(255,255,255,0.85)'}
                 strokeWidth="2.5"
               />
             </svg>
@@ -186,7 +194,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
       {landed && (
         <div className="absolute inset-0 z-30 flex items-center justify-center px-2">
           <div
-            className="w-full rounded-3xl px-6 py-8 text-center shadow-2xl transition-all duration-300"
+            className="on-color w-full rounded-3xl px-6 py-8 text-center shadow-2xl transition-all duration-300"
             style={{
               backgroundColor: meta.colorHex,
               boxShadow: `0 20px 60px ${meta.glowColor}`,

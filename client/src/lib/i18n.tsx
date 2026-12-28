@@ -30,6 +30,8 @@ export interface TranslationBundle {
   appName: string;
   tagline: string;
   languageLabel: string;
+  switchToLight: string;
+  switchToDark: string;
   // Home
   roomLabel: string;
   fromHost: (host: string) => string;
@@ -203,6 +205,8 @@ const ES: TranslationBundle = {
   appName: 'Bingo Musical',
   tagline: 'Adivina canciones y completa una línea',
   languageLabel: 'Idioma',
+  switchToLight: 'Cambiar a tema claro',
+  switchToDark: 'Cambiar a tema oscuro',
   roomLabel: 'Sala',
   fromHost: (host) => `De ${host}`,
   playerSingular: 'jugador',
@@ -404,6 +408,8 @@ const EN: TranslationBundle = {
   appName: 'Bingo Musical',
   tagline: 'Guess the song and complete a line',
   languageLabel: 'Language',
+  switchToLight: 'Switch to light theme',
+  switchToDark: 'Switch to dark theme',
   roomLabel: 'Room',
   fromHost: (host) => `Hosted by ${host}`,
   playerSingular: 'player',
@@ -605,6 +611,8 @@ const FR: TranslationBundle = {
   ...EN,
   tagline: 'Devinez la chanson et complétez une ligne',
   languageLabel: 'Langue',
+  switchToLight: 'Passer en thème clair',
+  switchToDark: 'Passer en thème sombre',
   roomLabel: 'Salon',
   fromHost: (host) => `Par ${host}`,
   playerSingular: 'joueur',
@@ -752,6 +760,8 @@ const DE: TranslationBundle = {
   ...EN,
   tagline: 'Errate den Song und vervollständige eine Reihe',
   languageLabel: 'Sprache',
+  switchToLight: 'Zum hellen Design wechseln',
+  switchToDark: 'Zum dunklen Design wechseln',
   roomLabel: 'Raum',
   fromHost: (host) => `Von ${host}`,
   playerSingular: 'Spieler',
@@ -889,6 +899,8 @@ const IT: TranslationBundle = {
   ...EN,
   tagline: 'Indovina la canzone e completa una linea',
   languageLabel: 'Lingua',
+  switchToLight: 'Passa al tema chiaro',
+  switchToDark: 'Passa al tema scuro',
   roomLabel: 'Stanza',
   fromHost: (host) => `Di ${host}`,
   playerSingular: 'giocatore',
@@ -1026,6 +1038,8 @@ const PT: TranslationBundle = {
   ...ES,
   tagline: 'Adivinhe a música e complete uma linha',
   languageLabel: 'Idioma',
+  switchToLight: 'Mudar para tema claro',
+  switchToDark: 'Mudar para tema escuro',
   roomLabel: 'Sala',
   fromHost: (host) => `De ${host}`,
   playerSingular: 'jogador',

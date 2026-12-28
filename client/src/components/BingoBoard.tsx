@@ -90,7 +90,7 @@ export const BingoBoard: React.FC<BingoBoardProps> = ({
               }}
             >
               {cell.marked ? (
-                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-black/30 text-white">
+                <div className="on-color flex h-7 w-7 items-center justify-center rounded-full bg-black/30 text-white">
                   <Check className="h-4 w-4 stroke-[3]" />
                 </div>
               ) : (

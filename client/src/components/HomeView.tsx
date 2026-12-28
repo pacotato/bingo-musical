@@ -5,6 +5,7 @@ import { useI18n } from '../lib/i18n';
 import { AboutBadge } from './AboutBadge';
 import { HowToPlayModal } from './HowToPlayModal';
 import { LanguagePicker } from './LanguagePicker';
+import { ThemeToggle } from './ThemeToggle';
 
 interface RoomInviteSummary {
   exists: boolean;
@@ -85,8 +86,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="relative min-h-dvh bg-disco flex flex-col items-center justify-center px-5 py-10">
-      {/* Discreet Language Switcher (top-right) */}
-      <div className="fixed right-4 top-4 z-30">
+      {/* Discreet Theme + Language Controls (top-right) */}
+      <div className="fixed right-4 top-4 z-30 flex items-center gap-1.5">
+        <ThemeToggle />
         <LanguagePicker />
       </div>
 
