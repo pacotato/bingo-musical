@@ -248,6 +248,7 @@ export interface RoomSettings {
   difficulty: DifficultyMode;
   packs: PackId[];
   audioMode: AudioMode;
+  chatEnabled: boolean;
   roundDurationSec: number;
   winMode: WinMode;
   eraFilter: EraFilter;

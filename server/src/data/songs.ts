@@ -1,5 +1,6 @@
 import type { EraFilter, PackId } from '@bingo-musical/shared';
 import { EXTRA_SONGS } from './extraSongs.js';
+import { MORE_SONGS } from './moreSongs.js';
 
 export interface SongEntry {
   id: string;
@@ -1882,6 +1883,7 @@ function enrichBaseSong(song: SongEntry): SongEntry {
 export const SONGS: SongEntry[] = [
   ...BASE_SONGS.map(enrichBaseSong),
   ...EXTRA_SONGS,
+  ...MORE_SONGS,
 ];
 
 export const SONG_BY_ID = new Map<string, SongEntry>(

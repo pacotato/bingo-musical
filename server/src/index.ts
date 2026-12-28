@@ -124,7 +124,22 @@ app.get('/api/audio/:songId', async (req, res) => {
 
 // --- Socket.IO Events ---
 
+function getSocketIp(socket: {
+  handshake: { headers: Record<string, string | string[] | undefined>; address: string };
+}): string | null {
+  const fwd = socket.handshake.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  if (Array.isArray(fwd) && fwd[0]) {
+    return fwd[0].split(',')[0].trim();
+  }
+  return socket.handshake.address || null;
+}
+
 io.on('connection', (socket) => {
+  const clientIp = getSocketIp(socket);
+
   socket.on(
     'room:create',
     (payload: CreateRoomPayload, cb?: (res: RoomActionResult) => void) => {
@@ -132,7 +147,8 @@ io.on('connection', (socket) => {
         socket.id,
         payload?.playerName ?? '',
         payload?.sessionToken ?? socket.id,
-        payload?.settings
+        payload?.settings,
+        clientIp
       );
       cb?.(result);
     }
@@ -145,7 +161,8 @@ io.on('connection', (socket) => {
         socket.id,
         payload?.roomCode ?? '',
         payload?.playerName ?? '',
-        payload?.sessionToken ?? socket.id
+        payload?.sessionToken ?? socket.id,
+        clientIp
       );
       cb?.(result);
     }
@@ -160,7 +177,8 @@ io.on('connection', (socket) => {
       const result = roomManager.reconnectSession(
         socket.id,
         payload?.roomCode ?? '',
-        payload?.sessionToken ?? ''
+        payload?.sessionToken ?? '',
+        clientIp
       );
       cb?.(result);
     }
@@ -238,6 +256,20 @@ io.on('connection', (socket) => {
       cb?: (res: RoomActionResult) => void
     ) => {
       const result = roomManager.transferHost(
+        socket.id,
+        payload?.targetPlayerId ?? ''
+      );
+      cb?.(result);
+    }
+  );
+
+  socket.on(
+    'room:kickPlayer',
+    (
+      payload: { targetPlayerId?: string },
+      cb?: (res: RoomActionResult) => void
+    ) => {
+      const result = roomManager.kickAndBanPlayer(
         socket.id,
         payload?.targetPlayerId ?? ''
       );

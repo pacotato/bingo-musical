@@ -22,12 +22,13 @@ import {
   CATEGORIES,
   type PlayerPublic,
   type RoomPublicState,
+  type RoomSettings,
 } from '@bingo-musical/shared';
 import { BingoBoard } from './BingoBoard';
 import { CategoryRoulette } from './CategoryRoulette';
 import { DecadeWheelPicker, YearWheelPicker } from './WheelPicker';
 import { RoomChat } from './RoomChat';
-import { TransferHostModal } from './TransferHostModal';
+import { HostMenuModal } from './HostMenuModal';
 import { QrModal } from './QrModal';
 import { audioController } from '../lib/audioPlayer';
 
@@ -47,7 +48,9 @@ interface GameViewProps {
   onNextRound: () => void;
   onResetGame: () => void;
   onSendChat: (text: string) => void;
+  onUpdateSettings: (partial: Partial<RoomSettings>) => void;
   onTransferHost: (targetPlayerId: string) => void;
+  onKickPlayer: (targetPlayerId: string) => void;
   onShareLink: () => void;
   onLeave: () => void;
 }
@@ -68,7 +71,9 @@ export const GameView: React.FC<GameViewProps> = ({
   onNextRound,
   onResetGame,
   onSendChat,
+  onUpdateSettings,
   onTransferHost,
+  onKickPlayer,
   onShareLink,
   onLeave,
 }) => {
@@ -88,7 +93,7 @@ export const GameView: React.FC<GameViewProps> = ({
   const [markRemainingSec, setMarkRemainingSec] = useState<number>(0);
   const [showCardDuringPlay, setShowCardDuringPlay] = useState(false);
   const [revealTab, setRevealTab] = useState<'board' | 'answers'>('board');
-  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [showHostMenu, setShowHostMenu] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
 
   // Refs for reliable auto-submit right as timer reaches 0s
@@ -102,8 +107,7 @@ export const GameView: React.FC<GameViewProps> = ({
   yearAnswerRef.current = yearAnswer;
   decadeAnswerRef.current = decadeAnswer;
 
-  const canTransferHost =
-    me.isHost && room.players.some((p) => p.id !== me.id && p.connected);
+  const canTransferHost = false; // replaced by full HostMenuModal for me.isHost
 
   // Reset local inputs on new round
   useEffect(() => {
@@ -328,12 +332,12 @@ export const GameView: React.FC<GameViewProps> = ({
               )}
             </button>
 
-            {canTransferHost && (
+            {me.isHost && (
               <button
                 type="button"
-                onClick={() => setShowTransferModal(true)}
-                aria-label="Ceder anfitrión"
-                title="Ceder anfitrión"
+                onClick={() => setShowHostMenu(true)}
+                aria-label="Menú de anfitrión"
+                title="Menú de anfitrión"
                 className="rounded-xl bg-amber-500/15 p-2 text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25 transition"
               >
                 <Crown className="h-4 w-4" />
@@ -1025,12 +1029,14 @@ export const GameView: React.FC<GameViewProps> = ({
             </section>
           </div>
         )}
-        {/* In-Room Live Chat at the bottom of the screen */}
-        <RoomChat
-          messages={room.chatMessages}
-          myPlayerId={me.id}
-          onSend={onSendChat}
-        />
+        {/* In-Room Live Chat (hidden automatically in Modo salón / when disabled) */}
+        {room.settings.chatEnabled && (
+          <RoomChat
+            messages={room.chatMessages}
+            myPlayerId={me.id}
+            onSend={onSendChat}
+          />
+        )}
       </main>
 
       {/* Single Primary Bottom Bar during Reveal / Finished */}
@@ -1078,12 +1084,15 @@ export const GameView: React.FC<GameViewProps> = ({
           </div>
         </div>
       )}
-      <TransferHostModal
-        open={showTransferModal}
+      <HostMenuModal
+        open={showHostMenu}
+        settings={room.settings}
         players={room.players}
         myPlayerId={me.id}
-        onSelectPlayer={onTransferHost}
-        onClose={() => setShowTransferModal(false)}
+        onUpdateSettings={onUpdateSettings}
+        onTransferHost={onTransferHost}
+        onKickPlayer={onKickPlayer}
+        onClose={() => setShowHostMenu(false)}
       />
 
       <QrModal

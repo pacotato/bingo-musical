@@ -113,10 +113,24 @@ export const App: React.FC = () => {
       }
     };
 
+    const onRoomKicked = (payload: { reason?: string }) => {
+      audioController.stop();
+      activeRoomCodeRef.current = null;
+      saveLastRoomCode(null);
+      setRoom(null);
+      setMyPlayerId(null);
+      setInviteCode(null);
+      setError(
+        payload?.reason ?? 'Has sido expulsado de la sala por el anfitrión.'
+      );
+      window.history.replaceState({}, '', '/');
+    };
+
     socket.on('connect', tryReconnect);
     socket.on('room:state', onRoomState);
     socket.on('chat:message', onChatMessage);
     socket.on('room:notice', onRoomNotice);
+    socket.on('room:kicked', onRoomKicked);
 
     if (socket.connected) {
       tryReconnect();
@@ -127,6 +141,7 @@ export const App: React.FC = () => {
       socket.off('room:state', onRoomState);
       socket.off('chat:message', onChatMessage);
       socket.off('room:notice', onRoomNotice);
+      socket.off('room:kicked', onRoomKicked);
     };
   }, [sessionToken, showToast]);
 
@@ -324,6 +339,9 @@ export const App: React.FC = () => {
           onTransferHost={(targetPlayerId) =>
             emitAction('room:transferHost', { targetPlayerId })
           }
+          onKickPlayer={(targetPlayerId) =>
+            emitAction('room:kickPlayer', { targetPlayerId })
+          }
           onLeave={handleLeave}
           onShareLink={handleShareLink}
           copied={copied}
@@ -347,8 +365,14 @@ export const App: React.FC = () => {
           onNextRound={() => emitAction('game:startRound')}
           onResetGame={() => emitAction('game:reset')}
           onSendChat={(text) => emitAction('chat:send', { text })}
+          onUpdateSettings={(partial: Partial<RoomSettings>) =>
+            emitAction('room:updateSettings', partial)
+          }
           onTransferHost={(targetPlayerId) =>
             emitAction('room:transferHost', { targetPlayerId })
+          }
+          onKickPlayer={(targetPlayerId) =>
+            emitAction('room:kickPlayer', { targetPlayerId })
           }
           onShareLink={handleShareLink}
           onLeave={handleLeave}

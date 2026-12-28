@@ -30,7 +30,7 @@ import {
 import { BingoBoard } from './BingoBoard';
 import { AboutBadge } from './AboutBadge';
 import { RoomChat } from './RoomChat';
-import { TransferHostModal } from './TransferHostModal';
+import { HostMenuModal } from './HostMenuModal';
 import { QrModal } from './QrModal';
 import { audioController } from '../lib/audioPlayer';
 
@@ -43,6 +43,7 @@ interface LobbyViewProps {
   onStartGame: () => void;
   onSendChat: (text: string) => void;
   onTransferHost: (targetPlayerId: string) => void;
+  onKickPlayer: (targetPlayerId: string) => void;
   onLeave: () => void;
   onShareLink: () => void;
   copied: boolean;
@@ -57,6 +58,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onStartGame,
   onSendChat,
   onTransferHost,
+  onKickPlayer,
   onLeave,
   onShareLink,
   copied,
@@ -64,25 +66,25 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [packCounts, setPackCounts] = useState<Record<string, number>>({});
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showCardPreview, setShowCardPreview] = useState(false);
-  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [showHostMenu, setShowHostMenu] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
-
-  const canTransferHost =
-    me.isHost && room.players.some((p) => p.id !== me.id && p.connected);
 
   const winModeLabel =
     room.settings.winMode === 'two_lines'
       ? '2 líneas'
       : room.settings.winMode === 'full_card'
-      ? 'Cartón'
+      ? 'Cartón lleno'
       : '1 línea';
 
   const eraLabel =
     room.settings.eraFilter === 'classic'
-      ? '<2000'
+      ? 'Antes 2000'
       : room.settings.eraFilter === 'modern'
-      ? '2000+'
-      : 'Todas';
+      ? '2000 – hoy'
+      : 'Todas las épocas';
+
+  const roomModeLabel =
+    room.settings.audioMode === 'host_only' ? 'Salón' : 'Online';
 
   useEffect(() => {
     fetch('/api/packs')
@@ -142,12 +144,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               )}
             </button>
 
-            {canTransferHost && (
+            {me.isHost && (
               <button
                 type="button"
-                onClick={() => setShowTransferModal(true)}
-                aria-label="Ceder anfitrión"
-                title="Ceder anfitrión"
+                onClick={() => setShowHostMenu(true)}
+                aria-label="Menú de anfitrión"
+                title="Menú de anfitrión"
                 className="rounded-xl bg-amber-500/15 p-2 text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25 transition"
               >
                 <Crown className="h-4 w-4" />
@@ -354,7 +356,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                 <span>
                   Opciones ·{' '}
                   <span className="text-white/50">
-                    {winModeLabel} · {eraLabel} · {room.settings.roundDurationSec}s
+                    {roomModeLabel} · {winModeLabel} · {eraLabel} ·{' '}
+                    {room.settings.roundDurationSec}s
                   </span>
                 </span>
               </span>
@@ -406,7 +409,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                   <div className="grid grid-cols-3 gap-2">
                     {(
                       [
-                        { id: 'all' as EraFilter, label: 'Todas' },
+                        { id: 'all' as EraFilter, label: 'Todas las épocas' },
                         { id: 'classic' as EraFilter, label: 'Antes 2000' },
                         { id: 'modern' as EraFilter, label: '2000 – hoy' },
                       ] as const
@@ -433,13 +436,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
                 <div>
                   <div className="mb-1.5 text-[11px] font-medium text-white/50">
-                    Reproducción de audio
+                    Modo de sala (audio y chat)
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        { id: 'all' as AudioMode, label: 'En todos los móviles' },
-                        { id: 'host_only' as AudioMode, label: 'Solo anfitrión' },
+                        { id: 'all' as AudioMode, label: 'Online (todos)' },
+                        { id: 'host_only' as AudioMode, label: 'Modo salón' },
                       ] as const
                     ).map((opt) => {
                       const active = room.settings.audioMode === opt.id;
@@ -452,6 +455,37 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                           className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
                             active
                               ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/40'
+                              : 'bg-white/[0.04] text-white/55'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 text-[11px] font-medium text-white/50">
+                    Chat de la sala
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { val: true, label: 'Chat activado' },
+                      { val: false, label: 'Chat desactivado' },
+                    ].map((opt) => {
+                      const active = room.settings.chatEnabled === opt.val;
+                      return (
+                        <button
+                          key={String(opt.val)}
+                          type="button"
+                          disabled={!me.isHost}
+                          onClick={() =>
+                            onUpdateSettings({ chatEnabled: opt.val })
+                          }
+                          className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                            active
+                              ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/40'
                               : 'bg-white/[0.04] text-white/55'
                           }`}
                         >
@@ -524,11 +558,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           </div>
         </section>
 
-        <RoomChat
-          messages={room.chatMessages}
-          myPlayerId={me.id}
-          onSend={onSendChat}
-        />
+        {room.settings.chatEnabled && (
+          <RoomChat
+            messages={room.chatMessages}
+            myPlayerId={me.id}
+            onSend={onSendChat}
+          />
+        )}
 
         <AboutBadge />
       </main>
@@ -555,12 +591,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           )}
         </div>
       </div>
-      <TransferHostModal
-        open={showTransferModal}
+      <HostMenuModal
+        open={showHostMenu}
+        settings={room.settings}
         players={room.players}
         myPlayerId={me.id}
-        onSelectPlayer={onTransferHost}
-        onClose={() => setShowTransferModal(false)}
+        onUpdateSettings={onUpdateSettings}
+        onTransferHost={onTransferHost}
+        onKickPlayer={onKickPlayer}
+        onClose={() => setShowHostMenu(false)}
       />
 
       <QrModal

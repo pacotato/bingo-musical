@@ -34,6 +34,7 @@ interface InternalPlayer {
   id: string;
   joinSeq: number;
   sessionToken: string;
+  clientIp: string | null;
   socketId: string | null;
   name: string;
   isHost: boolean;
@@ -79,6 +80,8 @@ interface InternalRoom {
   settings: RoomSettings;
   players: Map<string, InternalPlayer>; // keyed by playerId
   departedPlayers: Map<string, InternalPlayer>; // keyed by sessionToken (preserves card & score if they rejoin mid-game)
+  bannedSessionTokens: Set<string>;
+  bannedIps: Set<string>;
   deck: SongEntry[];
   recentCategories: CategoryId[];
   currentRound: InternalRound | null;
@@ -98,6 +101,7 @@ const DEFAULT_SETTINGS: RoomSettings = {
   difficulty: 'expert',
   packs: ['international', 'spanish'],
   audioMode: 'all',
+  chatEnabled: true,
   roundDurationSec: 25,
   winMode: 'one_line',
   eraFilter: 'all',
@@ -249,6 +253,10 @@ export class RoomManager {
       VALID_PACK_IDS.includes(p)
     );
     const audioMode = partial?.audioMode === 'host_only' ? 'host_only' : 'all';
+    const chatEnabled =
+      typeof partial?.chatEnabled === 'boolean'
+        ? partial.chatEnabled
+        : audioMode !== 'host_only';
     const duration = Number(partial?.roundDurationSec);
     const roundDurationSec =
       Number.isFinite(duration) && duration >= 15 && duration <= 45
@@ -267,6 +275,7 @@ export class RoomManager {
       difficulty,
       packs: packs.length > 0 ? packs : ['international'],
       audioMode,
+      chatEnabled,
       roundDurationSec,
       winMode,
       eraFilter,
@@ -417,7 +426,8 @@ export class RoomManager {
     socketId: string,
     playerName: string,
     sessionToken: string,
-    settingsInput?: Partial<RoomSettings>
+    settingsInput?: Partial<RoomSettings>,
+    clientIp: string | null = null
   ): RoomActionResult {
     const cleanName = playerName.trim().slice(0, 20);
     if (cleanName.length < 2) {
@@ -433,6 +443,7 @@ export class RoomManager {
       id: playerId,
       joinSeq: 1,
       sessionToken,
+      clientIp,
       socketId,
       name: cleanName,
       isHost: true,
@@ -455,6 +466,8 @@ export class RoomManager {
       settings,
       players: new Map([[playerId, hostPlayer]]),
       departedPlayers: new Map(),
+      bannedSessionTokens: new Set(),
+      bannedIps: new Set(),
       deck: shuffle(getSongsForPacks(settings.packs, settings.eraFilter)),
       recentCategories: [],
       currentRound: null,
@@ -485,12 +498,23 @@ export class RoomManager {
     socketId: string,
     roomCodeInput: string,
     playerName: string,
-    sessionToken: string
+    sessionToken: string,
+    clientIp: string | null = null
   ): RoomActionResult {
     const code = roomCodeInput.trim().toUpperCase();
     const room = this.rooms.get(code);
     if (!room) {
       return { ok: false, error: `No existe ninguna sala con el código "${code}".` };
+    }
+
+    if (
+      room.bannedSessionTokens.has(sessionToken) ||
+      (clientIp && room.bannedIps.has(clientIp))
+    ) {
+      return {
+        ok: false,
+        error: 'Has sido expulsado de esta sala y no puedes volver a entrar.',
+      };
     }
 
     // Check if this sessionToken is already in this room (seamless mobile reconnect!)
@@ -503,6 +527,7 @@ export class RoomManager {
         this.socketIndex.delete(existingBySession.socketId);
       }
       existingBySession.socketId = socketId;
+      existingBySession.clientIp = clientIp ?? existingBySession.clientIp;
       existingBySession.connected = true;
       if (existingBySession.isHost && room.hostDisconnectTimer) {
         clearTimeout(room.hostDisconnectTimer);
@@ -549,6 +574,7 @@ export class RoomManager {
     if (restored) {
       room.departedPlayers.delete(restored.sessionToken);
       restored.sessionToken = sessionToken;
+      restored.clientIp = clientIp ?? restored.clientIp;
       restored.socketId = socketId;
       restored.name = cleanName;
       restored.connected = true;
@@ -573,6 +599,7 @@ export class RoomManager {
       id: playerId,
       joinSeq: room.nextJoinSeq++,
       sessionToken,
+      clientIp,
       socketId,
       name: cleanName,
       isHost: false,
@@ -601,12 +628,22 @@ export class RoomManager {
   public reconnectSession(
     socketId: string,
     roomCodeInput: string,
-    sessionToken: string
+    sessionToken: string,
+    clientIp: string | null = null
   ): RoomActionResult {
     const code = roomCodeInput.trim().toUpperCase();
     const room = this.rooms.get(code);
     if (!room) {
       return { ok: false, error: 'La sala ya no existe.' };
+    }
+    if (
+      room.bannedSessionTokens.has(sessionToken) ||
+      (clientIp && room.bannedIps.has(clientIp))
+    ) {
+      return {
+        ok: false,
+        error: 'Has sido expulsado de esta sala y no puedes volver a entrar.',
+      };
     }
     const existing = Array.from(room.players.values()).find(
       (p) => p.sessionToken === sessionToken
@@ -619,6 +656,7 @@ export class RoomManager {
       this.socketIndex.delete(existing.socketId);
     }
     existing.socketId = socketId;
+    existing.clientIp = clientIp ?? existing.clientIp;
     existing.connected = true;
     if (existing.isHost && room.hostDisconnectTimer) {
       clearTimeout(room.hostDisconnectTimer);
@@ -649,26 +687,56 @@ export class RoomManager {
 
     const player = room.players.get(ref.playerId);
     if (!player?.isHost) {
-      return { ok: false, error: 'Solo el Game Master puede cambiar los ajustes.' };
+      return { ok: false, error: 'Solo el anfitrión puede cambiar los ajustes.' };
     }
-    if (room.phase !== 'lobby') {
-      return { ok: false, error: 'Solo puedes cambiar los ajustes antes de empezar.' };
+
+    // Live-editable settings (chatEnabled & audioMode) work in ANY phase!
+    const isLiveOnlyUpdate =
+      partial.difficulty === undefined &&
+      partial.packs === undefined &&
+      partial.roundDurationSec === undefined &&
+      partial.winMode === undefined &&
+      partial.eraFilter === undefined;
+
+    if (room.phase !== 'lobby' && !isLiveOnlyUpdate) {
+      return { ok: false, error: 'Esos ajustes solo se pueden cambiar antes de empezar.' };
+    }
+
+    // Switching to Modo salón (host_only) disables chat by default unless explicitly specified
+    const mergedPartial: Partial<RoomSettings> = { ...room.settings, ...partial };
+    if (
+      partial.audioMode !== undefined &&
+      partial.audioMode !== room.settings.audioMode &&
+      partial.chatEnabled === undefined
+    ) {
+      mergedPartial.chatEnabled = partial.audioMode !== 'host_only';
     }
 
     const prevDifficulty = room.settings.difficulty;
-    room.settings = this.sanitizeSettings({ ...room.settings, ...partial });
-    room.deck = shuffle(
-      getSongsForPacks(room.settings.packs, room.settings.eraFilter)
-    );
+    const prevChatEnabled = room.settings.chatEnabled;
+    room.settings = this.sanitizeSettings(mergedPartial);
 
-    if (prevDifficulty !== room.settings.difficulty) {
-      const cats = this.getActiveCategories(room);
-      for (const p of room.players.values()) {
-        p.card = generateBalancedBingoCard(cats);
+    if (room.phase === 'lobby') {
+      room.deck = shuffle(
+        getSongsForPacks(room.settings.packs, room.settings.eraFilter)
+      );
+      if (prevDifficulty !== room.settings.difficulty) {
+        const cats = this.getActiveCategories(room);
+        for (const p of room.players.values()) {
+          p.card = generateBalancedBingoCard(cats);
+        }
       }
     }
 
     this.broadcastRoom(room);
+    if (prevChatEnabled !== room.settings.chatEnabled && room.phase !== 'lobby') {
+      this.emitRoomNotice(
+        room,
+        room.settings.chatEnabled
+          ? '💬 El anfitrión ha activado el chat.'
+          : '🔕 El anfitrión ha desactivado el chat.'
+      );
+    }
     return { ok: true, state: this.getRoomState(room) };
   }
 
@@ -1035,6 +1103,10 @@ export class RoomManager {
     const player = room.players.get(ref.playerId);
     if (!player) return { ok: false, error: 'Jugador no encontrado.' };
 
+    if (!room.settings.chatEnabled) {
+      return { ok: false, error: 'El chat está desactivado en esta sala.' };
+    }
+
     const ans = round.answers.get(player.id);
     if (!ans?.isCorrect) {
       return { ok: false, error: 'Solo puedes tachar si acertaste esta ronda.' };
@@ -1160,6 +1232,10 @@ export class RoomManager {
     const player = room.players.get(ref.playerId);
     if (!player) return { ok: false, error: 'Jugador no encontrado.' };
 
+    if (!room.settings.chatEnabled) {
+      return { ok: false, error: 'El chat está desactivado en esta sala.' };
+    }
+
     const text = sanitizeChatText(rawText);
     if (!text) {
       return { ok: false, error: 'Escribe un mensaje antes de enviar.' };
@@ -1262,6 +1338,53 @@ export class RoomManager {
       room,
       `👑 ${currentHost.name} ha cedido el mando a ${target.name}.`
     );
+    return { ok: true };
+  }
+
+  public kickAndBanPlayer(
+    socketId: string,
+    targetPlayerId: string
+  ): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const host = room.players.get(ref.playerId);
+    if (!host?.isHost) {
+      return { ok: false, error: 'Solo el anfitrión puede expulsar jugadores.' };
+    }
+
+    const target = room.players.get(targetPlayerId);
+    if (!target || target.id === host.id) {
+      return { ok: false, error: 'Jugador inválido.' };
+    }
+
+    // Ban by sessionToken always, and by IP if distinct from host (protects friends on same Wi-Fi)
+    room.bannedSessionTokens.add(target.sessionToken);
+    if (target.clientIp && target.clientIp !== host.clientIp) {
+      room.bannedIps.add(target.clientIp);
+    }
+
+    const targetSocketId = target.socketId;
+    const targetName = target.name;
+
+    room.players.delete(target.id);
+    room.departedPlayers.delete(target.sessionToken);
+    if (targetSocketId) {
+      this.socketIndex.delete(targetSocketId);
+      const targetSocket = this.io.sockets.sockets.get(targetSocketId);
+      if (targetSocket) {
+        targetSocket.emit('room:kicked', {
+          reason: 'Has sido expulsado de la sala por el anfitrión.',
+        });
+        targetSocket.leave(room.code);
+      }
+    }
+
+    this.broadcastRoom(room);
+    this.emitRoomNotice(room, `🚫 ${targetName} ha sido expulsado de la sala.`);
     return { ok: true };
   }
 
