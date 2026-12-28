@@ -91,6 +91,17 @@ export const GameView: React.FC<GameViewProps> = ({
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
 
+  // Refs for reliable auto-submit right as timer reaches 0s
+  const textAnswerRef = React.useRef('');
+  const yearAnswerRef = React.useRef(1995);
+  const decadeAnswerRef = React.useRef(1990);
+  const lastSubmittedRawRef = React.useRef<string | null>(null);
+  const autoSubmittedRoundRef = React.useRef<number>(0);
+
+  textAnswerRef.current = textAnswer;
+  yearAnswerRef.current = yearAnswer;
+  decadeAnswerRef.current = decadeAnswer;
+
   const canTransferHost =
     me.isHost && room.players.some((p) => p.id !== me.id && p.connected);
 
@@ -102,6 +113,8 @@ export const GameView: React.FC<GameViewProps> = ({
     setBefore2000Answer(null);
     setSubmittedDisplay(null);
     setShowCardDuringPlay(false);
+    lastSubmittedRawRef.current = null;
+    autoSubmittedRoundRef.current = 0;
   }, [round?.roundNumber]);
 
   // Auto-focus the right tab in Reveal:
@@ -112,9 +125,9 @@ export const GameView: React.FC<GameViewProps> = ({
     }
   }, [room.phase, round?.roundNumber, me.canMarkThisRound]);
 
-  // Countdown tick synced to server time
+  // Countdown tick synced to server time + auto-submit current draft/wheel value at 0s
   useEffect(() => {
-    if (room.phase !== 'playing' || !round?.playEndsAt) {
+    if (room.phase !== 'playing' || !round?.playEndsAt || !catMeta) {
       setRemainingSec(0);
       return;
     }
@@ -122,11 +135,37 @@ export const GameView: React.FC<GameViewProps> = ({
       const nowServer = Date.now() + serverTimeOffsetMs;
       const msLeft = Math.max(0, round.playEndsAt! - nowServer);
       setRemainingSec(Math.ceil(msLeft / 1000));
+
+      // Auto-submit whatever is typed or dialed on screen right when time expires
+      if (
+        msLeft <= 450 &&
+        autoSubmittedRoundRef.current !== round.roundNumber
+      ) {
+        autoSubmittedRoundRef.current = round.roundNumber;
+        let autoVal = '';
+        let autoLabel = '';
+        if (catMeta.inputType === 'text') {
+          autoVal = textAnswerRef.current.trim();
+          autoLabel = autoVal;
+        } else if (catMeta.inputType === 'year_wheel') {
+          autoVal = String(yearAnswerRef.current);
+          autoLabel = autoVal;
+        } else if (catMeta.inputType === 'decade_wheel') {
+          autoVal = String(decadeAnswerRef.current);
+          autoLabel = `${autoVal}s`;
+        }
+
+        if (autoVal && autoVal !== lastSubmittedRawRef.current) {
+          lastSubmittedRawRef.current = autoVal;
+          onSubmitAnswer(autoVal);
+          setSubmittedDisplay(autoLabel);
+        }
+      }
     };
     update();
-    const id = window.setInterval(update, 200);
+    const id = window.setInterval(update, 150);
     return () => window.clearInterval(id);
-  }, [room.phase, round?.playEndsAt, serverTimeOffsetMs]);
+  }, [room.phase, round?.playEndsAt, round?.roundNumber, catMeta, serverTimeOffsetMs, onSubmitAnswer]);
 
   // Countdown tick for 10s bingo cell marking window during reveal
   useEffect(() => {
@@ -198,6 +237,7 @@ export const GameView: React.FC<GameViewProps> = ({
     }
 
     if (!val) return;
+    lastSubmittedRawRef.current = val;
     onSubmitAnswer(val);
     setSubmittedDisplay(label);
   };

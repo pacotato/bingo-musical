@@ -783,7 +783,7 @@ export class RoomManager {
         if (room.phase === 'playing' && room.currentRound === round) {
           this.revealRound(room);
         }
-      }, durationMs);
+      }, durationMs + 800); // 800ms grace so client auto-submit at 0s always lands in time
     }, SPIN_DURATION_MS);
   }
 

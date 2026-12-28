@@ -214,3 +214,49 @@ test('isChatSpoiler blocks title, artist and exact year during active round', ()
   assert.equal(isChatSpoiler('yo diria 1975', 'exact_year', song), true);
   assert.equal(isChatSpoiler('temazo jaja', 'title', song), false);
 });
+
+test('evaluateAnswer accepts distinctive solo artist surnames but rejects first names or band nouns', () => {
+  const bisbal: SongEntry = {
+    id: 'test-bisbal',
+    title: 'Ave María',
+    artist: 'David Bisbal',
+    year: 2002,
+    packs: ['spanish'],
+    searchQuery: 'David Bisbal Ave Maria',
+  };
+  assert.equal(evaluateAnswer('artist', 'Bisbal', bisbal), true);
+  assert.equal(evaluateAnswer('artist', 'bisval', bisbal), true);
+  assert.equal(evaluateAnswer('artist', 'David', bisbal), false);
+
+  const mj: SongEntry = {
+    id: 'test-mj',
+    title: 'Billie Jean',
+    artist: 'Michael Jackson',
+    year: 1983,
+    packs: ['international'],
+    searchQuery: 'Michael Jackson Billie Jean',
+  };
+  assert.equal(evaluateAnswer('artist', 'Jackson', mj), true);
+  assert.equal(evaluateAnswer('artist', 'Michael', mj), false);
+
+  const sanz: SongEntry = {
+    id: 'test-sanz',
+    title: 'Corazón partío',
+    artist: 'Alejandro Sanz',
+    year: 1997,
+    packs: ['spanish'],
+    searchQuery: 'Alejandro Sanz Corazon partio',
+  };
+  assert.equal(evaluateAnswer('artist', 'Sanz', sanz), true);
+  assert.equal(evaluateAnswer('artist', 'Alejandro', sanz), false);
+
+  const spice: SongEntry = {
+    id: 'test-sg',
+    title: 'Wannabe',
+    artist: 'Spice Girls',
+    year: 1996,
+    packs: ['international'],
+    searchQuery: 'Spice Girls Wannabe',
+  };
+  assert.equal(evaluateAnswer('artist', 'Girls', spice), false);
+});

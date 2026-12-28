@@ -199,11 +199,10 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
             <p className="mt-2.5 text-sm font-semibold text-white/90">
               {meta.prompt}
             </p>
-            <div className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-black/25 px-4 py-1.5 text-xs font-bold text-white">
-              <span>Empieza en</span>
-              <span className="font-mono text-sm font-black">
+            <div className="mt-6 flex justify-center">
+              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-black/25 font-mono text-4xl font-black text-white ring-2 ring-white/30">
                 {prepCountdown}
-              </span>
+              </div>
             </div>
           </div>
         </div>

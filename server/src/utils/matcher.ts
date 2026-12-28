@@ -152,6 +152,48 @@ function isFuzzyTextMatch(rawInput: string, candidates: string[]): boolean {
   return false;
 }
 
+// Words that are NOT distinctive solo-artist surnames (common first names, band nouns, generic words)
+const NON_SURNAME_WORDS = new Set([
+  'john', 'david', 'michael', 'carlos', 'martin', 'mark', 'paul', 'luis', 'juan', 'jose',
+  'james', 'robert', 'george', 'frank', 'chris', 'alex', 'alejandro', 'daniel', 'enrique',
+  'girls', 'boys', 'band', 'club', 'park', 'day', 'roses', 'stones', 'dragons', 'monkeys',
+  'stripes', 'peas', 'kings', 'queens', 'minds', 'fears', 'cell', 'mode', 'cure', 'verve',
+  'nuts', 'gnu', 'project', 'generation', 'horizon', 'belts', 'unlimited', 'police', 'eagles',
+  'clash', 'oasis', 'muse', 'blur', 'queen', 'king', 'bunny', 'lady', 'bad', 'daddy', 'don',
+  'fire', 'wind', 'earth', 'water', 'world', 'life', 'night', 'light', 'love', 'hero', 'star',
+  'rock', 'pop', 'house', 'time', 'zone', 'one', 'two', 'fox', 'tin', 'ice', 'sky', 'sun',
+  'silencio', 'loco', 'palo', 'rio', 'zona', 'uno', 'sol', 'mar', 'luna', 'vida', 'amor',
+  'noche', 'dia', 'cielo', 'fuego', 'tierra', 'gogh', 'trogloditas', 'dinarama', 'fitipaldis',
+  'news', 'blackhearts',
+]);
+
+const GROUP_LEADERS = new Set(['the', 'los', 'las', 'el', 'la']);
+
+function extractDistinctiveSurnames(artistNames: string[]): string[] {
+  const surnames: string[] = [];
+  for (const raw of artistNames) {
+    const lower = raw.toLowerCase().trim();
+    // Skip duos/collaborations or explicit bands starting with articles
+    if (/[&+]/.test(lower) || /\b(and|y|feat\.?|ft\.?)\b/.test(lower)) continue;
+    const rawFirst = lower.split(/\s+/)[0];
+    if (GROUP_LEADERS.has(rawFirst)) continue;
+
+    const norm = normalizeAnswerText(raw);
+    const words = norm.split(' ').filter(Boolean);
+    // Solo artist pattern: 2 or 3 words (e.g., "David Bisbal", "Alejandro Sanz", "Ray Parker Jr")
+    if (words.length < 2 || words.length > 3) continue;
+
+    const filtered = words.filter((w) => w !== 'jr' && w !== 'sr');
+    if (filtered.length < 2) continue;
+
+    const last = filtered[filtered.length - 1];
+    if (last.length >= 4 && !NON_SURNAME_WORDS.has(last)) {
+      surnames.push(last);
+    }
+  }
+  return surnames;
+}
+
 export function evaluateAnswer(
   category: CategoryId,
   rawAnswer: string,
@@ -170,7 +212,15 @@ export function evaluateAnswer(
 
     case 'artist': {
       const candidates = [song.artist, ...(song.artistAliases ?? [])];
-      return isFuzzyTextMatch(trimmed, candidates);
+      if (isFuzzyTextMatch(trimmed, candidates)) return true;
+
+      // Also accept a distinctive solo-artist surname (e.g. "Bisbal" for "David Bisbal"),
+      // while rejecting generic first names alone (e.g. "David").
+      const surnames = extractDistinctiveSurnames(candidates);
+      if (surnames.length > 0 && isFuzzyTextMatch(trimmed, surnames)) {
+        return true;
+      }
+      return false;
     }
 
     case 'exact_year': {
