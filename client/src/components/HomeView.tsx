@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Disc3, Plus, Users } from 'lucide-react';
 import { audioController } from '../lib/audioPlayer';
+import { AboutBadge } from './AboutBadge';
 
 interface RoomInviteSummary {
   exists: boolean;
@@ -208,6 +209,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
             </form>
           )}
+        </div>
+
+        <div className="mt-6">
+          <AboutBadge />
         </div>
       </div>
     </div>

@@ -90,21 +90,21 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
   };
 
   return (
-    <div className="relative flex min-h-[420px] flex-col items-center justify-center py-6">
-      {/* Roulette Stage */}
+    <div className="relative flex min-h-[430px] w-full flex-col items-center justify-center py-3">
+      {/* Full-Width Roulette Stage */}
       <div
-        className={`flex flex-col items-center transition-all duration-500 ${
+        className={`flex w-full flex-col items-center transition-all duration-500 ${
           landed ? 'scale-90 opacity-20 blur-[1px]' : 'scale-100 opacity-100'
         }`}
       >
-        <div className="relative flex items-center justify-center">
+        <div className="relative flex w-full max-w-[390px] aspect-square items-center justify-center">
           {/* Top pointer */}
-          <div className="absolute -top-2.5 left-1/2 z-20 -translate-x-1/2 drop-shadow-[0_3px_8px_rgba(0,0,0,0.75)]">
-            <div className="h-0 w-0 border-x-[12px] border-t-[20px] border-x-transparent border-t-white" />
+          <div className="absolute -top-2 left-1/2 z-20 -translate-x-1/2 drop-shadow-[0_3px_8px_rgba(0,0,0,0.8)]">
+            <div className="h-0 w-0 border-x-[14px] border-t-[24px] border-x-transparent border-t-white" />
           </div>
 
           <div
-            className="rounded-full p-1.5 transition-shadow duration-500"
+            className="h-full w-full rounded-full p-1 transition-shadow duration-500"
             style={{
               boxShadow: landed
                 ? `0 0 48px ${meta.glowColor}`
@@ -113,7 +113,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
           >
             <svg
               viewBox="0 0 280 280"
-              className="h-64 w-64 sm:h-72 sm:w-72"
+              className="h-full w-full"
               style={{
                 transform: `rotate(${rotation}deg)`,
                 transition:
@@ -127,12 +127,12 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
                 const startAngle = i * sliceAngle;
                 const endAngle = (i + 1) * sliceAngle;
                 const midAngle = startAngle + sliceAngle / 2;
-                const labelPos = polarToCartesian(140, 140, 88, midAngle);
+                const labelPos = polarToCartesian(140, 140, 84, midAngle);
 
                 return (
                   <g key={catId}>
                     <path
-                      d={describeWedge(140, 140, 134, startAngle, endAngle)}
+                      d={describeWedge(140, 140, 136, startAngle, endAngle)}
                       fill={cat.colorHex}
                       stroke="#0b0c14"
                       strokeWidth="3"
@@ -141,12 +141,13 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
                       x={labelPos.x}
                       y={labelPos.y}
                       fill="#ffffff"
-                      fontSize="12"
-                      fontWeight="800"
+                      fontSize="16.5"
+                      fontWeight="900"
+                      letterSpacing="0.02em"
                       textAnchor="middle"
                       dominantBaseline="middle"
                       transform={`rotate(${midAngle}, ${labelPos.x}, ${labelPos.y})`}
-                      style={{ textShadow: '0 1px 3px rgba(0,0,0,0.55)' }}
+                      style={{ textShadow: '0 1px 4px rgba(0,0,0,0.6)' }}
                     >
                       {cat.shortLabel}
                     </text>
@@ -157,7 +158,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
               <circle
                 cx="140"
                 cy="140"
-                r="134"
+                r="136"
                 fill="none"
                 stroke="rgba(255,255,255,0.22)"
                 strokeWidth="3"
@@ -165,7 +166,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
               <circle
                 cx="140"
                 cy="140"
-                r="24"
+                r="22"
                 fill="#0b0c14"
                 stroke="rgba(255,255,255,0.85)"
                 strokeWidth="2.5"
@@ -174,7 +175,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
           </div>
         </div>
 
-        <p className="mt-6 text-sm font-medium text-white/50">
+        <p className="mt-5 text-sm font-medium text-white/50">
           Girando la ruleta…
         </p>
       </div>

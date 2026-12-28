@@ -25,6 +25,7 @@ import {
   type RoomSettings,
 } from '@bingo-musical/shared';
 import { BingoBoard } from './BingoBoard';
+import { AboutBadge } from './AboutBadge';
 import { audioController } from '../lib/audioPlayer';
 
 interface LobbyViewProps {
@@ -408,6 +409,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             )}
           </div>
         </section>
+
+        <AboutBadge />
       </main>
 
       {/* Single Primary Bottom CTA */}
