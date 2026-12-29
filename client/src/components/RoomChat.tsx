@@ -6,18 +6,24 @@ import { useI18n } from '../lib/i18n';
 interface RoomChatProps {
   messages: ChatMessage[];
   myPlayerId: string;
+  typingNames?: string[];
   onSend: (text: string) => void;
+  onTyping?: (isTyping: boolean) => void;
 }
 
 export const RoomChat: React.FC<RoomChatProps> = ({
   messages,
   myPlayerId,
+  typingNames = [],
   onSend,
+  onTyping,
 }) => {
   const { t } = useI18n();
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
+  const lastTypingEmitRef = useRef<number>(0);
+  const typingIdleTimerRef = useRef<number | null>(null);
 
   const handleScroll = () => {
     const el = listRef.current;
@@ -34,14 +40,61 @@ export const RoomChat: React.FC<RoomChatProps> = ({
     }
   }, [messages.length]);
 
+  useEffect(() => {
+    return () => {
+      if (typingIdleTimerRef.current) {
+        window.clearTimeout(typingIdleTimerRef.current);
+      }
+    };
+  }, []);
+
+  const stopTypingSignal = () => {
+    if (typingIdleTimerRef.current) {
+      window.clearTimeout(typingIdleTimerRef.current);
+      typingIdleTimerRef.current = null;
+    }
+    if (lastTypingEmitRef.current > 0) {
+      lastTypingEmitRef.current = 0;
+      onTyping?.(false);
+    }
+  };
+
+  const handleDraftChange = (value: string) => {
+    setDraft(value);
+    if (!onTyping) return;
+    if (!value.trim()) {
+      stopTypingSignal();
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTypingEmitRef.current > 1400) {
+      lastTypingEmitRef.current = now;
+      onTyping(true);
+    }
+    if (typingIdleTimerRef.current) {
+      window.clearTimeout(typingIdleTimerRef.current);
+    }
+    typingIdleTimerRef.current = window.setTimeout(() => {
+      stopTypingSignal();
+    }, 2600);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = draft.trim();
     if (!clean) return;
     stickToBottomRef.current = true;
+    stopTypingSignal();
     onSend(clean);
     setDraft('');
   };
+
+  const typingText =
+    typingNames.length === 1
+      ? t.typingOne(typingNames[0])
+      : typingNames.length > 1
+      ? t.typingMany(typingNames.slice(0, 2).join(` ${t.andWord} `))
+      : null;
 
   return (
     <section
@@ -90,6 +143,13 @@ export const RoomChat: React.FC<RoomChatProps> = ({
         )}
       </div>
 
+      {/* Live Typing Indicator */}
+      {typingText && (
+        <div className="px-3.5 pb-1.5 text-[11px] font-medium text-cyan-300/80 animate-pulse">
+          {typingText}
+        </div>
+      )}
+
       {/* Input Bar */}
       <form
         onSubmit={handleSubmit}
@@ -98,7 +158,8 @@ export const RoomChat: React.FC<RoomChatProps> = ({
         <input
           type="text"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => handleDraftChange(e.target.value)}
+          onBlur={stopTypingSignal}
           maxLength={200}
           placeholder={t.chatPlaceholder}
           autoComplete="off"

@@ -185,6 +185,12 @@ export interface TranslationBundle {
   chatEmpty: string;
   chatPlaceholder: string;
   sendMessage: string;
+  typingOne: (name: string) => string;
+  typingMany: (names: string) => string;
+  // Live interactivity & connection
+  reconnecting: string;
+  raceLabel: string;
+  reactTooltip: string;
   // Modals
   close: string;
   scanToJoin: string;
@@ -390,6 +396,11 @@ const ES: TranslationBundle = {
   chatEmpty: 'Aún no hay mensajes…',
   chatPlaceholder: 'Escribe un mensaje...',
   sendMessage: 'Enviar mensaje',
+  typingOne: (name) => `${name} está escribiendo…`,
+  typingMany: (names) => `${names} están escribiendo…`,
+  reconnecting: 'Reconectando…',
+  raceLabel: 'Carrera',
+  reactTooltip: 'Enviar reacción',
   close: 'Cerrar',
   scanToJoin: 'Escanea para entrar',
   generatingQr: 'Generando QR…',
@@ -630,6 +641,11 @@ const EN: TranslationBundle = {
   chatEmpty: 'No messages yet…',
   chatPlaceholder: 'Write a message...',
   sendMessage: 'Send message',
+  typingOne: (name) => `${name} is typing…`,
+  typingMany: (names) => `${names} are typing…`,
+  reconnecting: 'Reconnecting…',
+  raceLabel: 'Race',
+  reactTooltip: 'Send reaction',
   close: 'Close',
   scanToJoin: 'Scan to join',
   generatingQr: 'Generating QR…',
@@ -846,6 +862,11 @@ const FR: TranslationBundle = {
   },
   chatEmpty: 'Aucun message…',
   chatPlaceholder: 'Écrire un message...',
+  typingOne: (name) => `${name} écrit…`,
+  typingMany: (names) => `${names} écrivent…`,
+  reconnecting: 'Reconnexion…',
+  raceLabel: 'Course',
+  reactTooltip: 'Envoyer une réaction',
   close: 'Fermer',
   scanToJoin: 'Scannez pour rejoindre',
   shareLink: 'Partager le lien',
@@ -996,6 +1017,11 @@ const DE: TranslationBundle = {
   awardAccuracy: 'Beste Trefferquote',
   awardStreak: 'Längste Serie',
   chatEmpty: 'Noch keine Nachrichten…',
+  typingOne: (name) => `${name} schreibt…`,
+  typingMany: (names) => `${names} schreiben…`,
+  reconnecting: 'Verbinde neu…',
+  raceLabel: 'Rennen',
+  reactTooltip: 'Reaktion senden',
   awardFastestDetail: (sec) => `Ø ${sec.toFixed(1).replace('.', ',')}s`,
   awardAccuracyDetail: (pct) => `${pct}% Treffer`,
   awardStreakDetail: (count) => `${count} in Folge`,
@@ -1202,6 +1228,11 @@ const IT: TranslationBundle = {
   },
   chatEmpty: 'Nessun messaggio…',
   chatPlaceholder: 'Scrivi un messaggio...',
+  typingOne: (name) => `${name} sta scrivendo…`,
+  typingMany: (names) => `${names} stanno scrivendo…`,
+  reconnecting: 'Riconnessione…',
+  raceLabel: 'Corsa',
+  reactTooltip: 'Invia reazione',
   close: 'Chiudi',
   scanToJoin: 'Scansiona per entrare',
   shareLink: 'Condividi link',
@@ -1379,6 +1410,11 @@ const PT: TranslationBundle = {
   },
   chatEmpty: 'Nenhuma mensagem ainda…',
   chatPlaceholder: 'Escreva uma mensagem...',
+  typingOne: (name) => `${name} está digitando…`,
+  typingMany: (names) => `${names} estão digitando…`,
+  reconnecting: 'Reconectando…',
+  raceLabel: 'Corrida',
+  reactTooltip: 'Enviar reação',
   close: 'Fechar',
   scanToJoin: 'Escaneie para entrar',
   shareLink: 'Compartilhar link',

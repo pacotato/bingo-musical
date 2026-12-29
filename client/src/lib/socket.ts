@@ -42,9 +42,10 @@ export function getSocket(): Socket {
   if (!socketInstance) {
     socketInstance = io({
       autoConnect: true,
+      transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: Infinity,
-      reconnectionDelay: 600,
+      reconnectionDelay: 500,
       reconnectionDelayMax: 3000,
     });
   }

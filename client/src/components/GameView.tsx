@@ -21,6 +21,7 @@ import {
   CATEGORIES,
   type EndGameAward,
   type PlayerPublic,
+  type ReactionEmoji,
   type RoomPublicState,
   type RoomSettings,
 } from '@bingo-musical/shared';
@@ -28,6 +29,7 @@ import { BingoBoard } from './BingoBoard';
 import { CategoryRoulette } from './CategoryRoulette';
 import { DecadeWheelPicker, YearWheelPicker } from './WheelPicker';
 import { RoomChat } from './RoomChat';
+import { ReactionBar } from './ReactionBar';
 import { HostMenuModal } from './HostMenuModal';
 import { QrModal } from './QrModal';
 import { LanguagePicker } from './LanguagePicker';
@@ -43,6 +45,7 @@ interface GameViewProps {
   audioBlocked: boolean;
   audioPlaying: boolean;
   serverTimeOffsetMs: number;
+  typingNames: string[];
   onToggleMute: () => void;
   onSubmitAnswer: (answer: string) => void;
   onEndRoundNow: () => void;
@@ -51,6 +54,8 @@ interface GameViewProps {
   onNextRound: () => void;
   onResetGame: () => void;
   onSendChat: (text: string) => void;
+  onChatTyping: (isTyping: boolean) => void;
+  onSendReaction: (emoji: ReactionEmoji) => void;
   onUpdateSettings: (partial: Partial<RoomSettings>) => void;
   onTransferHost: (targetPlayerId: string) => void;
   onKickPlayer: (targetPlayerId: string) => void;
@@ -66,6 +71,7 @@ export const GameView: React.FC<GameViewProps> = ({
   audioBlocked,
   audioPlaying,
   serverTimeOffsetMs,
+  typingNames,
   onToggleMute,
   onSubmitAnswer,
   onEndRoundNow,
@@ -74,6 +80,8 @@ export const GameView: React.FC<GameViewProps> = ({
   onNextRound,
   onResetGame,
   onSendChat,
+  onChatTyping,
+  onSendReaction,
   onUpdateSettings,
   onTransferHost,
   onKickPlayer,
@@ -267,6 +275,22 @@ export const GameView: React.FC<GameViewProps> = ({
   const myRevealAnswer = useMemo(
     () => round?.answers.find((a) => a.playerId === me.id) ?? null,
     [round?.answers, me.id]
+  );
+
+  const racePlayers = useMemo(
+    () =>
+      [...room.players].sort(
+        (a, b) =>
+          b.bestLineCount - a.bestLineCount ||
+          b.markedCount - a.markedCount ||
+          b.correctCount - a.correctCount
+      ),
+    [room.players]
+  );
+
+  const connectedPlayers = useMemo(
+    () => room.players.filter((p) => p.connected),
+    [room.players]
   );
 
   // Subtle sound & haptic feedback once per round reveal
@@ -649,34 +673,59 @@ export const GameView: React.FC<GameViewProps> = ({
             </div>
 
             {/* Quiet Footer Meta Row */}
-            <div className="flex items-center justify-between border-t border-white/[0.07] pt-3 text-xs text-white/45">
-              <span>
-                {t.answeredCount(round.answeredCount, round.totalActivePlayers)}
-              </span>
+            <div className="space-y-2.5 border-t border-white/[0.07] pt-3">
+              <div className="flex items-center justify-between text-xs text-white/45">
+                <span>
+                  {t.answeredCount(round.answeredCount, round.totalActivePlayers)}
+                </span>
 
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowCardDuringPlay((v) => !v)}
-                  title={t.myCardTip}
-                  className="inline-flex items-center gap-1 font-semibold text-white/60 hover:text-white transition"
-                >
-                  <Grid3X3 className="h-3.5 w-3.5" />
-                  <span>{me.bestLineCount}/5</span>
-                </button>
-
-                {me.isHost && (
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={onEndRoundNow}
-                    title={t.skipTip}
-                    className="inline-flex items-center gap-1 font-semibold text-white/65 hover:text-white transition"
+                    onClick={() => setShowCardDuringPlay((v) => !v)}
+                    title={t.myCardTip}
+                    className="inline-flex items-center gap-1 font-semibold text-white/60 hover:text-white transition"
                   >
-                    <FastForward className="h-3.5 w-3.5" />
-                    <span>{t.skip}</span>
+                    <Grid3X3 className="h-3.5 w-3.5" />
+                    <span>{me.bestLineCount}/5</span>
                   </button>
-                )}
+
+                  {me.isHost && (
+                    <button
+                      type="button"
+                      onClick={onEndRoundNow}
+                      title={t.skipTip}
+                      className="inline-flex items-center gap-1 font-semibold text-white/65 hover:text-white transition"
+                    >
+                      <FastForward className="h-3.5 w-3.5" />
+                      <span>{t.skip}</span>
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {/* Live Player Answer Status Chips */}
+              {connectedPlayers.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {connectedPlayers.map((p) => (
+                    <span
+                      key={p.id}
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
+                        p.hasAnsweredCurrentRound
+                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/35'
+                          : 'bg-white/[0.04] text-white/45'
+                      }`}
+                    >
+                      {p.hasAnsweredCurrentRound ? (
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      ) : (
+                        <span className="h-1.5 w-1.5 rounded-full bg-white/30" />
+                      )}
+                      <span className="max-w-[90px] truncate">{p.name}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {showCardDuringPlay && (
@@ -815,6 +864,35 @@ export const GameView: React.FC<GameViewProps> = ({
                 </button>
               )}
             </section>
+
+            {/* Live BINGO Race Strip */}
+            {racePlayers.length > 1 && (
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-white/40">
+                  🏁 {t.raceLabel}
+                </span>
+                {racePlayers.map((p) => {
+                  const isClose = p.bestLineCount >= 4;
+                  return (
+                    <span
+                      key={p.id}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
+                        isClose
+                          ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/45'
+                          : p.hasMarkedThisRound
+                          ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/35'
+                          : 'bg-white/[0.045] text-white/65'
+                      }`}
+                    >
+                      <span className="max-w-[80px] truncate">{p.name}</span>
+                      <span className="font-mono text-[10px] font-black">
+                        {p.bestLineCount}/5
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Clean 2-Tab Switcher: Keeps screen calm & focused */}
             <div className="grid grid-cols-2 rounded-2xl bg-white/[0.045] p-1 ring-1 ring-white/[0.07]">
@@ -1085,12 +1163,17 @@ export const GameView: React.FC<GameViewProps> = ({
             </section>
           </div>
         )}
+        {/* Quick Live Reactions (works even in Modo salón without chat) */}
+        <ReactionBar onReact={onSendReaction} />
+
         {/* In-Room Live Chat (hidden automatically in Modo salón / when disabled) */}
         {room.settings.chatEnabled && (
           <RoomChat
-            messages={room.chatMessages}
+            messages={room.chatMessages ?? []}
             myPlayerId={me.id}
+            typingNames={typingNames}
             onSend={onSendChat}
+            onTyping={onChatTyping}
           />
         )}
       </main>

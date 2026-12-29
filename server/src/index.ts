@@ -31,6 +31,9 @@ const io = new Server(httpServer, {
     origin: '*',
     methods: ['GET', 'POST'],
   },
+  transports: ['websocket', 'polling'],
+  pingInterval: 10000,
+  pingTimeout: 8000,
 });
 
 const roomManager = new RoomManager(io);
@@ -387,6 +390,18 @@ io.on('connection', (socket) => {
     'chat:send',
     (payload: { text?: unknown }, cb?: (res: RoomActionResult) => void) => {
       const result = roomManager.sendChatMessage(socket.id, payload?.text);
+      cb?.(result);
+    }
+  );
+
+  socket.on('chat:typing', (payload: { isTyping?: boolean }) => {
+    roomManager.setChatTyping(socket.id, Boolean(payload?.isTyping));
+  });
+
+  socket.on(
+    'room:react',
+    (payload: { emoji?: unknown }, cb?: (res: RoomActionResult) => void) => {
+      const result = roomManager.sendReaction(socket.id, payload?.emoji);
       cb?.(result);
     }
   );

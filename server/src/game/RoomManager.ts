@@ -3,18 +3,22 @@ import type { Server } from 'socket.io';
 import {
   MODE_CATEGORIES,
   MUSIC_PACKS,
+  REACTION_EMOJIS,
   type BingoCard,
   type CategoryId,
   type ChatMessage,
+  type ChatTypingEvent,
   type EndGameAward,
   type EraFilter,
   type GamePhase,
   type PackId,
   type PlayerPublic,
+  type ReactionEmoji,
   type RevealedAnswer,
   type RoomActionResult,
   type RoomNoticeCode,
   type RoomPublicState,
+  type RoomReactionEvent,
   type RoomSettings,
   type RoundPublicState,
   type WinMode,
@@ -90,6 +94,7 @@ interface InternalRoom {
   awards: EndGameAward[];
   chatMessages: ChatMessage[];
   chatRateBuckets: Map<string, number[]>;
+  reactionRateBuckets: Map<string, number[]>;
   nextJoinSeq: number;
   lastActivityAt: number;
   spinTimer: NodeJS.Timeout | null;
@@ -155,6 +160,10 @@ const MAX_CHAT_HISTORY = 100;
 const MAX_CHAT_LENGTH = 200;
 const CHAT_RATE_WINDOW_MS = 5000;
 const CHAT_RATE_MAX_MSGS = 3;
+const REACTION_RATE_WINDOW_MS = 4000;
+const REACTION_RATE_MAX = 4;
+const REACTION_MIN_GAP_MS = 450;
+const VALID_REACTIONS = new Set<string>(REACTION_EMOJIS);
 
 /**
  * Strips control characters, bidi spoofing characters, collapses whitespace/newlines,
@@ -288,7 +297,7 @@ export class RoomManager {
     };
   }
 
-  public getRoomState(room: InternalRoom): RoomPublicState {
+  public getRoomState(room: InternalRoom, includeChat = true): RoomPublicState {
     const players: PlayerPublic[] = [];
     const round = room.currentRound;
 
@@ -386,7 +395,7 @@ export class RoomManager {
       };
     }
 
-    return {
+    const state: RoomPublicState = {
       code: room.code,
       phase: room.phase,
       settings: room.settings,
@@ -394,15 +403,18 @@ export class RoomManager {
       currentRound,
       winnerIds: room.winnerIds,
       awards: room.awards,
-      chatMessages: room.chatMessages,
       serverTime: Date.now(),
       remainingSongsInDeck: room.deck.length,
     };
+    if (includeChat) {
+      state.chatMessages = room.chatMessages;
+    }
+    return state;
   }
 
   private broadcastRoom(room: InternalRoom): void {
     room.lastActivityAt = Date.now();
-    this.io.to(room.code).emit('room:state', this.getRoomState(room));
+    this.io.to(room.code).emit('room:state', this.getRoomState(room, false));
   }
 
   public roomExists(code: string): boolean {
@@ -481,6 +493,7 @@ export class RoomManager {
       awards: [],
       chatMessages: [],
       chatRateBuckets: new Map(),
+      reactionRateBuckets: new Map(),
       nextJoinSeq: 2,
       lastActivityAt: Date.now(),
       spinTimer: null,
@@ -1293,6 +1306,62 @@ export class RoomManager {
     room.lastActivityAt = now;
     this.io.to(room.code).emit('chat:message', message);
     return { ok: true };
+  }
+
+  public sendReaction(socketId: string, rawEmoji: unknown): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const player = room.players.get(ref.playerId);
+    if (!player) return { ok: false, error: 'Jugador no encontrado.' };
+
+    if (typeof rawEmoji !== 'string' || !VALID_REACTIONS.has(rawEmoji)) {
+      return { ok: false, error: 'Reacción no válida.' };
+    }
+
+    const now = Date.now();
+    const recent = (room.reactionRateBuckets.get(player.id) ?? []).filter(
+      (ts) => now - ts < REACTION_RATE_WINDOW_MS
+    );
+    const lastTs = recent[recent.length - 1] ?? 0;
+    if (now - lastTs < REACTION_MIN_GAP_MS || recent.length >= REACTION_RATE_MAX) {
+      return { ok: false };
+    }
+    recent.push(now);
+    room.reactionRateBuckets.set(player.id, recent);
+
+    const event: RoomReactionEvent = {
+      id: crypto.randomUUID(),
+      playerId: player.id,
+      playerName: player.name,
+      emoji: rawEmoji as ReactionEmoji,
+      createdAt: now,
+    };
+
+    room.lastActivityAt = now;
+    this.io.to(room.code).emit('room:reaction', event);
+    return { ok: true };
+  }
+
+  public setChatTyping(socketId: string, isTyping: boolean): void {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return;
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room || !room.settings.chatEnabled) return;
+
+    const player = room.players.get(ref.playerId);
+    if (!player) return;
+
+    const payload: ChatTypingEvent = {
+      playerId: player.id,
+      playerName: player.name,
+      isTyping: Boolean(isTyping),
+    };
+    this.io.to(room.code).emit('chat:typing', payload);
   }
 
   private ensureConnectedHost(room: InternalRoom): void {

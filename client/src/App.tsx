@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ChatMessage,
+  ChatTypingEvent,
+  ReactionEmoji,
   RoomActionResult,
   RoomNoticePayload,
   RoomPublicState,
+  RoomReactionEvent,
   RoomSettings,
 } from '@bingo-musical/shared';
 import {
@@ -19,6 +22,7 @@ import { useI18n } from './lib/i18n';
 import { HomeView } from './components/HomeView';
 import { LobbyView } from './components/LobbyView';
 import { GameView } from './components/GameView';
+import { FloatingReactions } from './components/ReactionBar';
 
 function parseRoomCodeFromUrl(): string | null {
   const pathMatch = window.location.pathname.match(/^\/room\/([A-Za-z0-9]{3,8})\/?$/i);
@@ -45,9 +49,14 @@ export const App: React.FC = () => {
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [serverTimeOffsetMs, setServerTimeOffsetMs] = useState(0);
+  const [socketConnected, setSocketConnected] = useState(true);
+  const [reactions, setReactions] = useState<RoomReactionEvent[]>([]);
+  const [typingMap, setTypingMap] = useState<Record<string, { name: string; expiresAt: number }>>({});
 
   const sessionToken = useMemo(() => getSessionToken(), []);
   const activeRoomCodeRef = useRef<string | null>(null);
+  const myPlayerIdRef = useRef<string | null>(null);
+  myPlayerIdRef.current = myPlayerId;
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -98,18 +107,65 @@ export const App: React.FC = () => {
       );
     };
 
+    const onConnect = () => {
+      setSocketConnected(true);
+      tryReconnect();
+    };
+
+    const onDisconnect = () => {
+      setSocketConnected(false);
+    };
+
+    const onConnectError = () => {
+      setSocketConnected(false);
+    };
+
     const onRoomState = (nextState: RoomPublicState) => {
-      setRoom(nextState);
+      setRoom((prev) => ({
+        ...nextState,
+        chatMessages: nextState.chatMessages ?? prev?.chatMessages ?? [],
+      }));
       setServerTimeOffsetMs(nextState.serverTime - Date.now());
     };
 
     const onChatMessage = (msg: ChatMessage) => {
       setRoom((prev) => {
         if (!prev) return prev;
-        if (prev.chatMessages.some((m) => m.id === msg.id)) return prev;
-        const nextMessages = [...prev.chatMessages, msg].slice(-100);
+        const prevMsgs = prev.chatMessages ?? [];
+        if (prevMsgs.some((m) => m.id === msg.id)) return prev;
+        const nextMessages = [...prevMsgs, msg].slice(-100);
         return { ...prev, chatMessages: nextMessages };
       });
+      setTypingMap((prev) => {
+        if (!(msg.playerId in prev)) return prev;
+        const next = { ...prev };
+        delete next[msg.playerId];
+        return next;
+      });
+    };
+
+    const onChatTyping = (payload: ChatTypingEvent) => {
+      if (!payload?.playerId || payload.playerId === myPlayerIdRef.current) return;
+      setTypingMap((prev) => {
+        const next = { ...prev };
+        if (payload.isTyping) {
+          next[payload.playerId] = {
+            name: payload.playerName,
+            expiresAt: Date.now() + 3500,
+          };
+        } else {
+          delete next[payload.playerId];
+        }
+        return next;
+      });
+    };
+
+    const onRoomReaction = (event: RoomReactionEvent) => {
+      if (!event?.id) return;
+      setReactions((prev) => [...prev.slice(-11), event]);
+      window.setTimeout(() => {
+        setReactions((curr) => curr.filter((r) => r.id !== event.id));
+      }, 2350);
     };
 
     const onRoomNotice = (payload: RoomNoticePayload) => {
@@ -130,28 +186,71 @@ export const App: React.FC = () => {
       setRoom(null);
       setMyPlayerId(null);
       setInviteCode(null);
+      setReactions([]);
+      setTypingMap({});
       setError(
         payload?.reason ?? 'Has sido expulsado de la sala por el anfitrión.'
       );
       window.history.replaceState({}, '', '/');
     };
 
-    socket.on('connect', tryReconnect);
+    const handleForegroundResync = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (!socket.connected) {
+        socket.connect();
+      } else if (activeRoomCodeRef.current) {
+        tryReconnect();
+      }
+    };
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('connect_error', onConnectError);
     socket.on('room:state', onRoomState);
     socket.on('chat:message', onChatMessage);
+    socket.on('chat:typing', onChatTyping);
+    socket.on('room:reaction', onRoomReaction);
     socket.on('room:notice', onRoomNotice);
     socket.on('room:kicked', onRoomKicked);
+    document.addEventListener('visibilitychange', handleForegroundResync);
+    window.addEventListener('online', handleForegroundResync);
 
     if (socket.connected) {
+      setSocketConnected(true);
       tryReconnect();
     }
 
+    const typingCleanup = window.setInterval(() => {
+      const now = Date.now();
+      setTypingMap((prev) => {
+        const entries = Object.entries(prev);
+        if (entries.length === 0) return prev;
+        let changed = false;
+        const next: Record<string, { name: string; expiresAt: number }> = {};
+        for (const [id, info] of entries) {
+          if (info.expiresAt > now) {
+            next[id] = info;
+          } else {
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }, 1000);
+
     return () => {
-      socket.off('connect', tryReconnect);
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('connect_error', onConnectError);
       socket.off('room:state', onRoomState);
       socket.off('chat:message', onChatMessage);
+      socket.off('chat:typing', onChatTyping);
+      socket.off('room:reaction', onRoomReaction);
       socket.off('room:notice', onRoomNotice);
       socket.off('room:kicked', onRoomKicked);
+      document.removeEventListener('visibilitychange', handleForegroundResync);
+      window.removeEventListener('online', handleForegroundResync);
+      window.clearInterval(typingCleanup);
     };
   }, [sessionToken, showToast]);
 
@@ -270,6 +369,8 @@ export const App: React.FC = () => {
     setMyPlayerId(null);
     setInviteCode(null);
     setError(null);
+    setReactions([]);
+    setTypingMap({});
     window.history.replaceState({}, '', '/');
   }, []);
 
@@ -318,6 +419,21 @@ export const App: React.FC = () => {
     [showToast]
   );
 
+  const handleSendReaction = useCallback((emoji: ReactionEmoji) => {
+    const socket = getSocket();
+    socket.emit('room:react', { emoji });
+  }, []);
+
+  const handleChatTyping = useCallback((isTyping: boolean) => {
+    const socket = getSocket();
+    socket.emit('chat:typing', { isTyping });
+  }, []);
+
+  const typingNames = useMemo(
+    () => Object.values(typingMap).map((entry) => entry.name),
+    [typingMap]
+  );
+
   return (
     <>
       {!room || !me ? (
@@ -340,12 +456,15 @@ export const App: React.FC = () => {
           room={room}
           me={me}
           muted={muted}
+          typingNames={typingNames}
           onToggleMute={handleToggleMute}
           onUpdateSettings={(partial: Partial<RoomSettings>) =>
             emitAction('room:updateSettings', partial)
           }
           onStartGame={() => emitAction('game:startRound')}
           onSendChat={(text) => emitAction('chat:send', { text })}
+          onChatTyping={handleChatTyping}
+          onSendReaction={handleSendReaction}
           onTransferHost={(targetPlayerId) =>
             emitAction('room:transferHost', { targetPlayerId })
           }
@@ -365,6 +484,7 @@ export const App: React.FC = () => {
           audioBlocked={audioBlocked}
           audioPlaying={audioPlaying}
           serverTimeOffsetMs={serverTimeOffsetMs}
+          typingNames={typingNames}
           onToggleMute={handleToggleMute}
           onSubmitAnswer={(answer) => emitAction('game:submitAnswer', { answer })}
           onEndRoundNow={() => emitAction('game:endRoundNow')}
@@ -375,6 +495,8 @@ export const App: React.FC = () => {
           onNextRound={() => emitAction('game:startRound')}
           onResetGame={() => emitAction('game:reset')}
           onSendChat={(text) => emitAction('chat:send', { text })}
+          onChatTyping={handleChatTyping}
+          onSendReaction={handleSendReaction}
           onUpdateSettings={(partial: Partial<RoomSettings>) =>
             emitAction('room:updateSettings', partial)
           }
@@ -387,6 +509,17 @@ export const App: React.FC = () => {
           onShareLink={handleShareLink}
           onLeave={handleLeave}
         />
+      )}
+
+      {/* Live Floating Emoji Reactions */}
+      {room && <FloatingReactions reactions={reactions} />}
+
+      {/* Discreet Reconnecting Indicator */}
+      {room && !socketConnected && (
+        <div className="on-color fixed left-1/2 top-14 z-50 -translate-x-1/2 flex items-center gap-2 rounded-full bg-amber-500/95 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-lg backdrop-blur-md animate-pulse">
+          <span className="h-2 w-2 rounded-full bg-slate-950" />
+          <span>{t.reconnecting}</span>
+        </div>
       )}
 
       {/* Floating Toast */}

@@ -25,6 +25,7 @@ import {
   type EraFilter,
   type PackId,
   type PlayerPublic,
+  type ReactionEmoji,
   type RoomPublicState,
   type RoomSettings,
   type WinMode,
@@ -32,6 +33,7 @@ import {
 import { BingoBoard } from './BingoBoard';
 import { AboutBadge } from './AboutBadge';
 import { RoomChat } from './RoomChat';
+import { ReactionBar } from './ReactionBar';
 import { HostMenuModal } from './HostMenuModal';
 import { HowToPlayModal } from './HowToPlayModal';
 import { QrModal } from './QrModal';
@@ -44,10 +46,13 @@ interface LobbyViewProps {
   room: RoomPublicState;
   me: PlayerPublic;
   muted: boolean;
+  typingNames: string[];
   onToggleMute: () => void;
   onUpdateSettings: (partial: Partial<RoomSettings>) => void;
   onStartGame: () => void;
   onSendChat: (text: string) => void;
+  onChatTyping: (isTyping: boolean) => void;
+  onSendReaction: (emoji: ReactionEmoji) => void;
   onTransferHost: (targetPlayerId: string) => void;
   onKickPlayer: (targetPlayerId: string) => void;
   onLeave: () => void;
@@ -59,10 +64,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   room,
   me,
   muted,
+  typingNames,
   onToggleMute,
   onUpdateSettings,
   onStartGame,
   onSendChat,
+  onChatTyping,
+  onSendReaction,
   onTransferHost,
   onKickPlayer,
   onLeave,
@@ -632,11 +640,15 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
           )}
         </section>
 
+        <ReactionBar onReact={onSendReaction} />
+
         {room.settings.chatEnabled && (
           <RoomChat
-            messages={room.chatMessages}
+            messages={room.chatMessages ?? []}
             myPlayerId={me.id}
+            typingNames={typingNames}
             onSend={onSendChat}
+            onTyping={onChatTyping}
           />
         )}
 

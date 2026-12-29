@@ -339,6 +339,23 @@ export interface RoundPublicState {
   answers: RevealedAnswer[];
 }
 
+export const REACTION_EMOJIS = ['🔥', '😂', '😱', '👏', '💃', '💀'] as const;
+export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
+
+export interface RoomReactionEvent {
+  id: string;
+  playerId: string;
+  playerName: string;
+  emoji: ReactionEmoji;
+  createdAt: number;
+}
+
+export interface ChatTypingEvent {
+  playerId: string;
+  playerName: string;
+  isTyping: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   playerId: string;
@@ -355,7 +372,8 @@ export interface RoomPublicState {
   currentRound: RoundPublicState | null;
   winnerIds: string[];
   awards: EndGameAward[];
-  chatMessages: ChatMessage[];
+  /** Included on create/join/reconnect; omitted on delta room:state broadcasts to save bandwidth */
+  chatMessages?: ChatMessage[];
   serverTime: number;
   remainingSongsInDeck: number;
 }
