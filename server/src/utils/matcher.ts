@@ -1,5 +1,6 @@
 import type { CategoryId } from '@bingo-musical/shared';
 import type { SongEntry } from '../data/songs.js';
+import { getSpecialMeta } from '../data/specialMeta.js';
 
 const LEADING_ARTICLES = /^(the|el|la|los|las|un|una|a|an)\s+/i;
 
@@ -265,6 +266,70 @@ export function evaluateAnswer(
         return !isBefore;
       }
       return false;
+    }
+
+    case 'work_title':
+    case 'anime_title':
+    case 'game_title': {
+      const meta = getSpecialMeta(song);
+      const candidates = [meta.workTitle, ...(meta.workAliases ?? [])];
+      if (meta.workTitle.includes('/')) {
+        for (const part of meta.workTitle.split('/')) {
+          if (part.trim()) candidates.push(part.trim());
+        }
+      }
+      return isFuzzyTextMatch(trimmed, candidates);
+    }
+
+    case 'lead_star': {
+      const meta = getSpecialMeta(song);
+      const candidates: string[] = [];
+      if (meta.leadStar) {
+        candidates.push(meta.leadStar);
+        if (meta.leadStar.includes('/')) {
+          for (const part of meta.leadStar.split('/')) {
+            if (part.trim()) candidates.push(part.trim());
+          }
+        }
+      }
+      if (meta.leadAliases) {
+        candidates.push(...meta.leadAliases);
+      }
+      if (candidates.length === 0) return false;
+      if (isFuzzyTextMatch(trimmed, candidates)) return true;
+
+      const surnames = extractDistinctiveSurnames(candidates);
+      if (surnames.length > 0 && isFuzzyTextMatch(trimmed, surnames)) {
+        return true;
+      }
+      return false;
+    }
+
+    case 'media_format': {
+      const meta = getSpecialMeta(song);
+      const expected = meta.mediaFormat ?? 'movie';
+      const norm = trimmed.toLowerCase();
+      if (norm === 'movie' || norm === 'pelicula' || norm === 'película' || norm === 'cine') {
+        return expected === 'movie';
+      }
+      if (norm === 'series' || norm === 'serie' || norm === 'tv') {
+        return expected === 'series';
+      }
+      return false;
+    }
+
+    case 'production_country': {
+      const meta = getSpecialMeta(song);
+      const accepted = meta.acceptedCountries ?? [meta.country ?? 'us'];
+      const norm = trimmed.toLowerCase();
+      return accepted.includes(norm as 'us' | 'uk' | 'eu' | 'other');
+    }
+
+    case 'game_origin': {
+      const meta = getSpecialMeta(song);
+      const accepted = meta.acceptedGameOrigins ?? [meta.gameOrigin ?? 'pc_multi'];
+      const norm = trimmed.toLowerCase();
+      return accepted.includes(norm as 'nintendo' | 'playstation' | 'japan' | 'pc_multi');
     }
   }
 }

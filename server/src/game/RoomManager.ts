@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import type { Server } from 'socket.io';
 import {
-  MODE_CATEGORIES,
+  getCategoriesForRoom,
+  isSpecialPack,
   MUSIC_PACKS,
   REACTION_EMOJIS,
   type BingoCard,
@@ -25,6 +26,7 @@ import {
   type WinningLine,
 } from '@bingo-musical/shared';
 import { getSongsForPacks, type SongEntry } from '../data/songs.js';
+import { getSpecialMeta, SPECIAL_SONG_META } from '../data/specialMeta.js';
 import { resolveSongMedia } from '../services/musicResolver.js';
 import {
   checkCardWin,
@@ -123,6 +125,10 @@ export function isChatSpoiler(
   if (evaluateAnswer(category, text, song)) return true;
   if (evaluateAnswer('title', text, song)) return true;
   if (evaluateAnswer('artist', text, song)) return true;
+  if (SPECIAL_SONG_META[song.id]) {
+    if (evaluateAnswer('work_title', text, song)) return true;
+    if (evaluateAnswer('lead_star', text, song)) return true;
+  }
 
   const normMsg = normalizeAnswerText(text);
   if (normMsg.length >= 4) {
@@ -259,14 +265,21 @@ export class RoomManager {
   }
 
   private getActiveCategories(room: InternalRoom): CategoryId[] {
-    return MODE_CATEGORIES[room.settings.difficulty];
+    return getCategoriesForRoom(room.settings.difficulty, room.settings.packs);
   }
 
   private sanitizeSettings(partial?: Partial<RoomSettings>): RoomSettings {
     const difficulty = partial?.difficulty === 'easy' ? 'easy' : 'expert';
-    const packs = (partial?.packs ?? DEFAULT_SETTINGS.packs).filter((p): p is PackId =>
+    const rawPacks = (partial?.packs ?? DEFAULT_SETTINGS.packs).filter((p): p is PackId =>
       VALID_PACK_IDS.includes(p)
     );
+    // Special packs are strictly single-select and never mixed with standard packs
+    const specialPack = [...rawPacks].reverse().find((p) => isSpecialPack(p));
+    const packs: PackId[] = specialPack
+      ? [specialPack]
+      : rawPacks.length > 0
+      ? rawPacks
+      : ['international'];
     const audioMode = partial?.audioMode === 'host_only' ? 'host_only' : 'all';
     const chatEnabled =
       typeof partial?.chatEnabled === 'boolean'
@@ -368,6 +381,10 @@ export class RoomManager {
           })
         : [];
 
+      const specialMeta = SPECIAL_SONG_META[round.song.id]
+        ? getSpecialMeta(round.song)
+        : null;
+
       currentRound = {
         roundNumber: round.roundNumber,
         category: round.category,
@@ -389,6 +406,15 @@ export class RoomManager {
               decade: Math.floor(round.song.year / 10) * 10,
               artworkUrl: round.artworkUrl,
               audioUrl,
+              ...(specialMeta
+                ? {
+                    workTitle: specialMeta.workTitle,
+                    leadStar: specialMeta.leadStar,
+                    mediaFormat: specialMeta.mediaFormat,
+                    country: specialMeta.country,
+                    gameOrigin: specialMeta.gameOrigin,
+                  }
+                : {}),
             }
           : null,
         answers: revealedAnswers,
@@ -454,7 +480,7 @@ export class RoomManager {
 
     const code = this.generateRoomCode();
     const settings = this.sanitizeSettings(settingsInput);
-    const categories = MODE_CATEGORIES[settings.difficulty];
+    const categories = getCategoriesForRoom(settings.difficulty, settings.packs);
     const playerId = crypto.randomUUID();
 
     const hostPlayer: InternalPlayer = {
@@ -731,15 +757,16 @@ export class RoomManager {
       mergedPartial.chatEnabled = partial.audioMode !== 'host_only';
     }
 
-    const prevDifficulty = room.settings.difficulty;
+    const prevCatsKey = this.getActiveCategories(room).join(',');
     const prevChatEnabled = room.settings.chatEnabled;
     room.settings = this.sanitizeSettings(mergedPartial);
+    const nextCatsKey = this.getActiveCategories(room).join(',');
 
     if (room.phase === 'lobby') {
       room.deck = shuffle(
         getSongsForPacks(room.settings.packs, room.settings.eraFilter)
       );
-      if (prevDifficulty !== room.settings.difficulty) {
+      if (prevCatsKey !== nextCatsKey) {
         const cats = this.getActiveCategories(room);
         for (const p of room.players.values()) {
           p.card = generateBalancedBingoCard(cats);

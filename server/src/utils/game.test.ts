@@ -260,3 +260,54 @@ test('evaluateAnswer accepts distinctive solo artist surnames but rejects first 
   };
   assert.equal(evaluateAnswer('artist', 'Girls', spice), false);
 });
+
+test('special pack categories evaluate work titles, lead stars, format, country and game origin', async () => {
+  const { SONGS, SONG_BY_ID } = await import('../data/songs.js');
+  const { SPECIAL_SONG_META } = await import('../data/specialMeta.js');
+  const { getCategoriesForRoom } = await import('@bingo-musical/shared');
+
+  // Verify every song in every special pack has curated metadata
+  for (const pack of ['disney', 'anime', 'videogames', 'movies', 'soundtracks'] as const) {
+    const list = SONGS.filter((s) => s.packs.includes(pack));
+    assert.ok(list.length >= 30, `Pack ${pack} should have >= 30 songs`);
+    for (const song of list) {
+      const meta = SPECIAL_SONG_META[song.id];
+      assert.ok(meta?.workTitle, `Missing specialMeta.workTitle for ${song.id} (${song.title})`);
+      if (pack === 'soundtracks') {
+        assert.ok(meta.leadStar, `Missing leadStar for soundtrack ${song.id} (${song.title})`);
+      }
+      if (pack === 'videogames') {
+        assert.ok(meta.gameOrigin, `Missing gameOrigin for videogame ${song.id} (${song.title})`);
+      }
+    }
+  }
+
+  // Verify tailored categories exclude 'artist' for all special packs
+  for (const pack of ['disney', 'anime', 'videogames', 'movies', 'soundtracks'] as const) {
+    assert.equal(getCategoriesForRoom('expert', [pack]).includes('artist'), false);
+    assert.equal(getCategoriesForRoom('easy', [pack]).includes('artist'), false);
+    assert.equal(getCategoriesForRoom('expert', [pack]).length, 5);
+    assert.equal(getCategoriesForRoom('easy', [pack]).length, 5);
+  }
+
+  // Spot check answer evaluation
+  const titanic = SONG_BY_ID.get('mov-12')!;
+  assert.equal(evaluateAnswer('work_title', 'Titanic', titanic), true);
+  assert.equal(evaluateAnswer('lead_star', 'DiCaprio', titanic), true);
+  assert.equal(evaluateAnswer('lead_star', 'Kate Winslet', titanic), true);
+  assert.equal(evaluateAnswer('production_country', 'us', titanic), true);
+  assert.equal(evaluateAnswer('media_format', 'movie', titanic), true);
+  assert.equal(evaluateAnswer('media_format', 'series', titanic), false);
+
+  const casaDePapel = SONG_BY_ID.get('mov-33')!;
+  assert.equal(evaluateAnswer('media_format', 'series', casaDePapel), true);
+  assert.equal(evaluateAnswer('production_country', 'eu', casaDePapel), true);
+
+  const mario = SONG_BY_ID.get('vg-17')!;
+  assert.equal(evaluateAnswer('game_title', 'Super Mario', mario), true);
+  assert.equal(evaluateAnswer('game_origin', 'nintendo', mario), true);
+  assert.equal(evaluateAnswer('game_origin', 'playstation', mario), false);
+
+  const dragonBall = SONG_BY_ID.get('ani-02')!;
+  assert.equal(evaluateAnswer('anime_title', 'Bola de Dragon Z', dragonBall), true);
+});

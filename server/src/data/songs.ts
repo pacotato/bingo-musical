@@ -2,6 +2,7 @@ import type { EraFilter, PackId } from '@bingo-musical/shared';
 import { EXTRA_SONGS } from './extraSongs.js';
 import { MORE_SONGS } from './moreSongs.js';
 import { SOUNDTRACKS_SONGS } from './soundtracksSongs.js';
+import { POP_SONGS } from './popSongs.js';
 
 export interface SongEntry {
   id: string;
@@ -1894,18 +1895,30 @@ function enrichBaseSong(song: SongEntry): SongEntry {
   return { ...song, packs: Array.from(packSet) };
 }
 
-function tagExistingSoundtrack(song: SongEntry): SongEntry {
-  if (!SOUNDTRACK_EXISTING_IDS.has(song.id) || song.packs.includes('soundtracks')) {
-    return song;
+function tagExistingPacks(song: SongEntry): SongEntry {
+  const packSet = new Set<PackId>(song.packs);
+  if (SOUNDTRACK_EXISTING_IDS.has(song.id)) {
+    packSet.add('soundtracks');
   }
-  return { ...song, packs: [...song.packs, 'soundtracks'] };
+  // Curated pop anthems already in international (excluding pure rock/metal/soundtracks)
+  if (
+    packSet.has('international') &&
+    !packSet.has('rock') &&
+    !packSet.has('videogames') &&
+    !packSet.has('anime')
+  ) {
+    packSet.add('pop');
+  }
+  if (packSet.size === song.packs.length) return song;
+  return { ...song, packs: Array.from(packSet) };
 }
 
 export const SONGS: SongEntry[] = [
-  ...BASE_SONGS.map(enrichBaseSong),
-  ...EXTRA_SONGS.map(tagExistingSoundtrack),
-  ...MORE_SONGS.map(tagExistingSoundtrack),
+  ...BASE_SONGS.map((s) => tagExistingPacks(enrichBaseSong(s))),
+  ...EXTRA_SONGS.map(tagExistingPacks),
+  ...MORE_SONGS.map(tagExistingPacks),
   ...SOUNDTRACKS_SONGS,
+  ...POP_SONGS,
 ];
 
 export const SONG_BY_ID = new Map<string, SongEntry>(

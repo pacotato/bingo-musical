@@ -19,7 +19,11 @@ import {
 } from 'lucide-react';
 import {
   CATEGORIES,
+  getCategoriesForRoom,
+  type CountryCode,
   type EndGameAward,
+  type GameOriginCode,
+  type MediaFormatCode,
   type PlayerPublic,
   type ReactionEmoji,
   type RoomPublicState,
@@ -99,6 +103,7 @@ export const GameView: React.FC<GameViewProps> = ({
   const [before2000Answer, setBefore2000Answer] = useState<
     'before' | 'after' | null
   >(null);
+  const [choiceAnswer, setChoiceAnswer] = useState<string | null>(null);
   const [submittedDisplay, setSubmittedDisplay] = useState<string | null>(null);
   const [remainingSec, setRemainingSec] = useState<number>(
     room.settings.roundDurationSec
@@ -130,6 +135,7 @@ export const GameView: React.FC<GameViewProps> = ({
     setYearAnswer(1995);
     setDecadeAnswer(1990);
     setBefore2000Answer(null);
+    setChoiceAnswer(null);
     setSubmittedDisplay(null);
     setShowCardDuringPlay(false);
     lastSubmittedRawRef.current = null;
@@ -230,6 +236,43 @@ export const GameView: React.FC<GameViewProps> = ({
     return Math.max(0, Math.min(100, (remainingSec / total) * 100));
   }, [room.phase, round?.playStartedAt, round?.playEndsAt, remainingSec]);
 
+  const formatChoiceLabel = (
+    inputType: string | undefined,
+    val: string
+  ): string => {
+    if (inputType === 'before_2000') {
+      return val === 'before' ? t.before2000Btn : t.after2000Btn;
+    }
+    if (inputType === 'media_format') {
+      return val === 'series' ? `📺 ${t.mediaSeries}` : `🎬 ${t.mediaMovie}`;
+    }
+    if (inputType === 'production_country') {
+      switch (val as CountryCode) {
+        case 'us':
+          return `🇺🇸 ${t.countryUS}`;
+        case 'uk':
+          return `🇬🇧 ${t.countryUK}`;
+        case 'eu':
+          return `🇪🇺 ${t.countryEU}`;
+        case 'other':
+          return `🌏 ${t.countryOther}`;
+      }
+    }
+    if (inputType === 'game_origin') {
+      switch (val as GameOriginCode) {
+        case 'nintendo':
+          return `🍄 ${t.gameNintendo}`;
+        case 'playstation':
+          return `🎮 ${t.gamePlayStation}`;
+        case 'japan':
+          return `🕹️ ${t.gameJapan}`;
+        case 'pc_multi':
+          return `💻 ${t.gamePcMulti}`;
+      }
+    }
+    return val;
+  };
+
   const handleSendAnswer = (overrideVal?: string) => {
     if (!catMeta) return;
     audioController.unlock();
@@ -248,11 +291,10 @@ export const GameView: React.FC<GameViewProps> = ({
         label = `${decadeAnswer}s`;
       } else if (catMeta.inputType === 'before_2000' && before2000Answer) {
         val = before2000Answer;
-        label =
-          before2000Answer === 'before' ? t.before2000Btn : t.after2000Btn;
+        label = formatChoiceLabel('before_2000', before2000Answer);
       }
-    } else if (catMeta.inputType === 'before_2000') {
-      label = overrideVal === 'before' ? t.before2000Btn : t.after2000Btn;
+    } else {
+      label = formatChoiceLabel(catMeta.inputType, overrideVal);
     }
 
     if (!val) return;
@@ -310,13 +352,41 @@ export const GameView: React.FC<GameViewProps> = ({
     }
   }, [room.phase, round?.roundNumber, myRevealAnswer?.isCorrect]);
 
-  const isTextCategory =
-    round?.category === 'title' || round?.category === 'artist';
+  const isTextCategory = catMeta?.inputType === 'text';
+
+  const activeCategories = useMemo(
+    () => getCategoriesForRoom(room.settings.difficulty, room.settings.packs),
+    [room.settings.difficulty, room.settings.packs]
+  );
+
+  const textPlaceholderForCategory = () => {
+    switch (round?.category) {
+      case 'title':
+        return t.titlePlaceholder;
+      case 'artist':
+        return t.artistPlaceholder;
+      case 'work_title':
+        return t.workTitlePlaceholder;
+      case 'anime_title':
+        return t.animePlaceholder;
+      case 'game_title':
+        return t.gamePlaceholder;
+      case 'lead_star':
+        return t.leadStarPlaceholder;
+      default:
+        return t.titlePlaceholder;
+    }
+  };
 
   const formatRawAnswer = (raw: string) => {
     if (!raw) return t.noAnswerShort;
-    if (round?.category === 'before_2000') {
-      return raw === 'before' ? t.before2000Btn : t.after2000Btn;
+    if (
+      round?.category === 'before_2000' ||
+      round?.category === 'media_format' ||
+      round?.category === 'production_country' ||
+      round?.category === 'game_origin'
+    ) {
+      return formatChoiceLabel(catMeta?.inputType, raw);
     }
     if (round?.category === 'decade') {
       return `${raw}s`;
@@ -332,6 +402,18 @@ export const GameView: React.FC<GameViewProps> = ({
         return song.title;
       case 'artist':
         return song.artist;
+      case 'work_title':
+      case 'anime_title':
+      case 'game_title':
+        return song.workTitle ?? song.title;
+      case 'lead_star':
+        return song.leadStar ?? song.artist;
+      case 'media_format':
+        return formatChoiceLabel('media_format', song.mediaFormat ?? 'movie');
+      case 'production_country':
+        return formatChoiceLabel('production_country', song.country ?? 'us');
+      case 'game_origin':
+        return formatChoiceLabel('game_origin', song.gameOrigin ?? 'pc_multi');
       case 'exact_year':
         return String(song.year);
       case 'year_pm2':
@@ -486,6 +568,7 @@ export const GameView: React.FC<GameViewProps> = ({
           <div key={`spin-${round.roundNumber}`} className="animate-phase-in">
             <CategoryRoulette
               difficulty={room.settings.difficulty}
+              categories={activeCategories}
               targetCategory={round.category}
               roundNumber={round.roundNumber}
             />
@@ -555,11 +638,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     type="text"
                     value={textAnswer}
                     onChange={(e) => setTextAnswer(e.target.value)}
-                    placeholder={
-                      round.category === 'title'
-                        ? t.titlePlaceholder
-                        : t.artistPlaceholder
-                    }
+                    placeholder={textPlaceholderForCategory()}
                     autoFocus
                     className="w-full rounded-2xl bg-white/[0.06] px-4 py-4 text-base font-semibold text-white ring-1 ring-white/10 placeholder:text-white/25 focus:bg-white/[0.08] focus:ring-2 focus:ring-white/40 focus:outline-none transition"
                   />
@@ -662,6 +741,107 @@ export const GameView: React.FC<GameViewProps> = ({
                     </span>
                     <span className="mt-1 text-xs opacity-65">≥ 2000</span>
                   </button>
+                </div>
+              )}
+
+              {catMeta.inputType === 'media_format' && (
+                <div className="grid grid-cols-2 gap-3">
+                  {(
+                    [
+                      { id: 'movie' as MediaFormatCode, emoji: '🎬', label: t.mediaMovie },
+                      { id: 'series' as MediaFormatCode, emoji: '📺', label: t.mediaSeries },
+                    ] as const
+                  ).map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex flex-col items-center justify-center rounded-2xl px-3 py-7 text-center transition active:scale-95 ${
+                          active
+                            ? 'on-color bg-cyan-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-2xl leading-none">{opt.emoji}</span>
+                        <span className="mt-2 text-base font-extrabold">
+                          {opt.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'production_country' && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      { id: 'us' as CountryCode, emoji: '🇺🇸', label: t.countryUS },
+                      { id: 'uk' as CountryCode, emoji: '🇬🇧', label: t.countryUK },
+                      { id: 'eu' as CountryCode, emoji: '🇪🇺', label: t.countryEU },
+                      { id: 'other' as CountryCode, emoji: '🌏', label: t.countryOther },
+                    ] as const
+                  ).map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-5 text-center transition active:scale-95 ${
+                          active
+                            ? 'bg-amber-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-xl leading-none">{opt.emoji}</span>
+                        <span className="text-sm font-extrabold">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'game_origin' && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      { id: 'nintendo' as GameOriginCode, emoji: '🍄', label: t.gameNintendo },
+                      { id: 'playstation' as GameOriginCode, emoji: '🎮', label: t.gamePlayStation },
+                      { id: 'japan' as GameOriginCode, emoji: '🕹️', label: t.gameJapan },
+                      { id: 'pc_multi' as GameOriginCode, emoji: '💻', label: t.gamePcMulti },
+                    ] as const
+                  ).map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-5 text-center transition active:scale-95 ${
+                          active
+                            ? 'bg-cyan-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-xl leading-none">{opt.emoji}</span>
+                        <span className="text-xs sm:text-sm font-extrabold leading-tight">
+                          {opt.label}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -838,13 +1018,20 @@ export const GameView: React.FC<GameViewProps> = ({
                 <p className="truncate text-xs font-medium text-white/65">
                   {round.revealedSong.artist}
                 </p>
-                <div className="mt-1.5 flex items-center gap-2">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   <span className="rounded-md bg-amber-400/15 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
                     {round.revealedSong.year}
                   </span>
                   <span className="text-[11px] font-semibold text-white/45">
                     {round.revealedSong.decade}s
                   </span>
+                  {round.revealedSong.workTitle &&
+                    round.revealedSong.workTitle.toLowerCase() !==
+                      round.revealedSong.title.toLowerCase() && (
+                      <span className="truncate rounded-md bg-pink-500/15 px-2 py-0.5 text-[11px] font-bold text-pink-300">
+                        {round.revealedSong.workTitle}
+                      </span>
+                    )}
                 </div>
               </div>
 
@@ -1261,7 +1448,7 @@ export const GameView: React.FC<GameViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowLeaveConfirm(false)}
-                className="rounded-xl bg-white/[0.08] py-2.5 text-xs font-bold text-white/85 hover:bg-white/15 active:scale-95 transition"
+                className="on-color rounded-xl bg-blue-500 py-2.5 text-xs font-bold text-white hover:bg-blue-400 active:scale-95 transition"
               >
                 {t.stayInGame}
               </button>
@@ -1271,7 +1458,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   setShowLeaveConfirm(false);
                   onLeave();
                 }}
-                className="rounded-xl bg-rose-500 py-2.5 text-xs font-bold text-white hover:bg-rose-400 active:scale-95 transition"
+                className="on-color rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white hover:bg-rose-500 active:scale-95 transition"
               >
                 {t.leaveNow}
               </button>

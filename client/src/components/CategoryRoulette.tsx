@@ -10,6 +10,7 @@ import { useTheme } from '../lib/theme';
 
 interface CategoryRouletteProps {
   difficulty: DifficultyMode;
+  categories?: CategoryId[];
   targetCategory: CategoryId;
   roundNumber: number;
 }
@@ -18,6 +19,7 @@ const SPIN_VISUAL_MS = 4800;
 
 export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
   difficulty,
+  categories: customCategories,
   targetCategory,
   roundNumber,
 }) => {
@@ -25,7 +27,10 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
   const { theme } = useTheme();
   const isLight = theme === 'light';
   const strokeBg = isLight ? '#f4f6fb' : '#0b0c14';
-  const categories = MODE_CATEGORIES[difficulty];
+  const categories =
+    customCategories && customCategories.length > 0
+      ? customCategories
+      : MODE_CATEGORIES[difficulty];
   const sliceAngle = 360 / categories.length;
   const targetIndex = Math.max(0, categories.indexOf(targetCategory));
 

@@ -301,12 +301,16 @@ html.light .on-color * {
 
 html.light .bg-pink-500,
 html.light .bg-rose-500,
+html.light .bg-rose-600,
+html.light .bg-blue-500,
 html.light .bg-slate-900\/95 {
   color: #ffffff !important;
 }
 
 html.light .bg-pink-500 *,
-html.light .bg-rose-500 * {
+html.light .bg-rose-500 *,
+html.light .bg-rose-600 *,
+html.light .bg-blue-500 * {
   color: #ffffff !important;
 }
 

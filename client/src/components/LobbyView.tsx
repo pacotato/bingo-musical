@@ -18,7 +18,9 @@ import {
 } from 'lucide-react';
 import {
   CATEGORIES,
-  MODE_CATEGORIES,
+  getActiveSpecialPack,
+  getCategoriesForRoom,
+  isSpecialPack,
   MUSIC_PACKS,
   type AudioMode,
   type DifficultyMode,
@@ -86,6 +88,18 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   const [showQrModal, setShowQrModal] = useState(false);
   const [showRules, setShowRules] = useState(false);
 
+  const activeSpecialPack = getActiveSpecialPack(room.settings.packs);
+  const [packTab, setPackTab] = useState<'standard' | 'special'>(
+    activeSpecialPack ? 'special' : 'standard'
+  );
+
+  useEffect(() => {
+    setPackTab(activeSpecialPack ? 'special' : 'standard');
+  }, [activeSpecialPack]);
+
+  const standardPacks = MUSIC_PACKS.filter((p) => p.kind === 'standard');
+  const specialPacks = MUSIC_PACKS.filter((p) => p.kind === 'special');
+
   const winModeLabel =
     room.settings.winMode === 'two_lines'
       ? t.twoLines
@@ -130,18 +144,37 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
   const togglePack = (packId: PackId) => {
     if (!me.isHost) return;
-    const exists = room.settings.packs.includes(packId);
+    // Special packs are strictly single-select and never mixed with standard packs
+    if (isSpecialPack(packId)) {
+      if (room.settings.packs.length === 1 && room.settings.packs[0] === packId) {
+        return;
+      }
+      onUpdateSettings({ packs: [packId] });
+      return;
+    }
+
+    // Standard packs: if coming from a special pack, switch cleanly to this standard pack
+    const currentStandard = room.settings.packs.filter((p) => !isSpecialPack(p));
+    if (currentStandard.length === 0) {
+      onUpdateSettings({ packs: [packId] });
+      return;
+    }
+
+    const exists = currentStandard.includes(packId);
     let next: PackId[];
     if (exists) {
-      if (room.settings.packs.length <= 1) return;
-      next = room.settings.packs.filter((p) => p !== packId);
+      if (currentStandard.length <= 1) return;
+      next = currentStandard.filter((p) => p !== packId);
     } else {
-      next = [...room.settings.packs, packId];
+      next = [...currentStandard, packId];
     }
     onUpdateSettings({ packs: next });
   };
 
-  const activeCategories = MODE_CATEGORIES[room.settings.difficulty];
+  const activeCategories = getCategoriesForRoom(
+    room.settings.difficulty,
+    room.settings.packs
+  );
   const canNativeShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
   return (
@@ -365,37 +398,74 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             </button>
 
             {showPacks && (
-              <div className="border-t border-white/[0.07] p-3">
+              <div className="space-y-3 border-t border-white/[0.07] p-3">
+                {/* Standard vs Special Pack Tabs */}
+                <div className="grid grid-cols-2 rounded-xl bg-white/[0.04] p-1 ring-1 ring-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={() => setPackTab('standard')}
+                    className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                      packTab === 'standard'
+                        ? 'bg-white text-slate-950 shadow-sm'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    🎵 {t.standardPacksTab}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPackTab('special')}
+                    className={`rounded-lg py-1.5 text-xs font-bold transition ${
+                      packTab === 'special'
+                        ? 'bg-white text-slate-950 shadow-sm'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    ✨ {t.specialPacksTab}
+                  </button>
+                </div>
+
+                {packTab === 'special' && (
+                  <p className="px-0.5 text-[11px] leading-snug text-white/50">
+                    {t.specialPacksHint}
+                  </p>
+                )}
+
                 <div className="grid grid-cols-2 gap-2">
-                  {MUSIC_PACKS.map((pack) => {
-                    const selected = room.settings.packs.includes(pack.id);
-                    const count = packCounts[pack.id];
-                    return (
-                      <button
-                        key={pack.id}
-                        type="button"
-                        disabled={!me.isHost}
-                        onClick={() => togglePack(pack.id)}
-                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition ${
-                          selected
-                            ? 'bg-cyan-500/15 text-white ring-1 ring-cyan-400/50'
-                            : 'bg-white/[0.03] text-white/50 ring-1 ring-white/[0.05]'
-                        } ${me.isHost ? 'active:scale-[0.98]' : 'cursor-default'}`}
-                      >
-                        <span className="text-base leading-none">{pack.emoji}</span>
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-bold leading-tight">
-                            {t.packs[pack.id]}
-                          </div>
-                          {count !== undefined && (
-                            <div className="mt-0.5 text-[10px] text-white/45">
-                              {t.tracksCount(count)}
+                  {(packTab === 'standard' ? standardPacks : specialPacks).map(
+                    (pack) => {
+                      const selected = room.settings.packs.includes(pack.id);
+                      const count = packCounts[pack.id];
+                      const isSpec = pack.kind === 'special';
+                      return (
+                        <button
+                          key={pack.id}
+                          type="button"
+                          disabled={!me.isHost}
+                          onClick={() => togglePack(pack.id)}
+                          className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition ${
+                            selected
+                              ? isSpec
+                                ? 'bg-pink-500/20 text-white ring-1 ring-pink-400/55'
+                                : 'bg-cyan-500/15 text-white ring-1 ring-cyan-400/50'
+                              : 'bg-white/[0.03] text-white/50 ring-1 ring-white/[0.05]'
+                          } ${me.isHost ? 'active:scale-[0.98]' : 'cursor-default'}`}
+                        >
+                          <span className="text-base leading-none">{pack.emoji}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-bold leading-tight">
+                              {t.packs[pack.id]}
                             </div>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
+                            {count !== undefined && (
+                              <div className="mt-0.5 text-[10px] text-white/45">
+                                {t.tracksCount(count)}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    }
+                  )}
                 </div>
               </div>
             )}
