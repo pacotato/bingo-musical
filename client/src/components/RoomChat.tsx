@@ -102,7 +102,7 @@ export const RoomChat: React.FC<RoomChatProps> = ({
           maxLength={200}
           placeholder={t.chatPlaceholder}
           autoComplete="off"
-          className="min-w-0 flex-1 rounded-xl bg-white/[0.06] px-3 py-2 text-xs font-medium text-white placeholder:text-white/30 focus:bg-white/[0.09] focus:outline-none focus:ring-1 focus:ring-white/25 transition"
+          className="min-w-0 flex-1 rounded-xl bg-white/[0.06] px-3 py-2 text-base sm:text-xs font-medium text-white placeholder:text-white/30 focus:bg-white/[0.09] focus:outline-none focus:ring-1 focus:ring-white/25 transition"
         />
         <button
           type="submit"

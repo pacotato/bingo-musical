@@ -149,7 +149,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               onClick={onToggleMute}
               aria-label={muted ? t.unmute : t.mute}
               title={muted ? t.unmuteTooltip : t.muteTooltip}
-              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
+              className={`flex h-8 items-center gap-1.5 rounded-xl px-2 min-[420px]:px-2.5 text-xs font-semibold transition active:scale-95 ${
                 muted
                   ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
                   : 'bg-white/[0.06] text-white/75 hover:bg-white/10'
@@ -157,13 +157,13 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             >
               {muted ? (
                 <>
-                  <Volume2 className="h-3.5 w-3.5" />
-                  <span>{t.unmute}</span>
+                  <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden min-[420px]:inline">{t.unmute}</span>
                 </>
               ) : (
                 <>
-                  <VolumeX className="h-3.5 w-3.5" />
-                  <span>{t.mute}</span>
+                  <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden min-[420px]:inline">{t.mute}</span>
                 </>
               )}
             </button>

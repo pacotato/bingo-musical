@@ -171,7 +171,7 @@ export const AboutBadge: React.FC = () => {
                     rows={3}
                     maxLength={1000}
                     placeholder={t.feedbackPlaceholder}
-                    className="w-full resize-none rounded-xl bg-white/[0.06] px-3 py-2 text-xs font-medium text-white ring-1 ring-white/10 placeholder:text-white/30 focus:bg-white/[0.08] focus:outline-none focus:ring-1 focus:ring-pink-400 transition"
+                    className="w-full resize-none rounded-xl bg-white/[0.06] px-3 py-2 text-base sm:text-xs font-medium text-white ring-1 ring-white/10 placeholder:text-white/30 focus:bg-white/[0.08] focus:outline-none focus:ring-1 focus:ring-pink-400 transition"
                   />
 
                   {errorMsg && (

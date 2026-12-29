@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import type { CategoryId, PackId } from '@bingo-musical/shared';
+import type { CategoryId, PackId, RoomNoticeCode } from '@bingo-musical/shared';
 
 export type LangCode = 'es' | 'en' | 'fr' | 'de' | 'it' | 'pt';
 
@@ -166,6 +166,20 @@ export interface TranslationBundle {
   awardFastest: string;
   awardAccuracy: string;
   awardStreak: string;
+  awardFastestDetail: (sec: number) => string;
+  awardAccuracyDetail: (pct: number) => string;
+  awardStreakDetail: (count: number) => string;
+  // Leave confirm
+  leaveConfirmTitle: string;
+  leaveConfirmDesc: string;
+  stayInGame: string;
+  leaveNow: string;
+  // Room notices
+  formatNotice: (
+    code: RoomNoticeCode | undefined,
+    params: Record<string, string> | undefined,
+    fallback: string
+  ) => string;
   // Chat
   chatHeader: string;
   chatEmpty: string;
@@ -345,6 +359,33 @@ const ES: TranslationBundle = {
   awardFastest: 'El más rápido',
   awardAccuracy: 'Mejor puntería',
   awardStreak: 'Racha imparable',
+  awardFastestDetail: (sec) => `${sec.toFixed(1).replace('.', ',')}s de media`,
+  awardAccuracyDetail: (pct) => `${pct}% de aciertos`,
+  awardStreakDetail: (count) => `${count} seguidos`,
+  leaveConfirmTitle: '¿Salir de la partida?',
+  leaveConfirmDesc: 'Tu cartón y tus aciertos se guardan si vuelves a entrar desde este dispositivo.',
+  stayInGame: 'Seguir jugando',
+  leaveNow: 'Salir',
+  formatNotice: (code, params, fallback) => {
+    switch (code) {
+      case 'chat_enabled':
+        return '💬 El anfitrión ha activado el chat.';
+      case 'chat_disabled':
+        return '🔕 El anfitrión ha desactivado el chat.';
+      case 'one_away_bingo':
+        return `🔥 ¡A ${params?.player ?? ''} solo le falta 1 casilla para BINGO!`;
+      case 'host_disconnected_handover':
+        return `👑 ${params?.prev ?? ''} se ha desconectado. ${params?.next ?? ''} es ahora el anfitrión.`;
+      case 'host_transferred':
+        return `👑 ${params?.prev ?? ''} ha cedido el mando a ${params?.next ?? ''}.`;
+      case 'player_kicked':
+        return `🚫 ${params?.player ?? ''} ha sido expulsado de la sala.`;
+      case 'host_left_handover':
+        return `👑 ${params?.prev ?? ''} salió de la sala. ${params?.next ?? ''} es ahora el anfitrión.`;
+      default:
+        return fallback;
+    }
+  },
   chatHeader: 'Chat',
   chatEmpty: 'Aún no hay mensajes…',
   chatPlaceholder: 'Escribe un mensaje...',
@@ -558,6 +599,33 @@ const EN: TranslationBundle = {
   awardFastest: 'Fastest player',
   awardAccuracy: 'Best accuracy',
   awardStreak: 'Unstoppable streak',
+  awardFastestDetail: (sec) => `${sec.toFixed(1)}s avg`,
+  awardAccuracyDetail: (pct) => `${pct}% accuracy`,
+  awardStreakDetail: (count) => `${count} in a row`,
+  leaveConfirmTitle: 'Leave the game?',
+  leaveConfirmDesc: 'Your card and score stay saved if you rejoin from this device.',
+  stayInGame: 'Keep playing',
+  leaveNow: 'Leave',
+  formatNotice: (code, params, fallback) => {
+    switch (code) {
+      case 'chat_enabled':
+        return '💬 The host enabled chat.';
+      case 'chat_disabled':
+        return '🔕 The host disabled chat.';
+      case 'one_away_bingo':
+        return `🔥 ${params?.player ?? ''} is 1 tile away from BINGO!`;
+      case 'host_disconnected_handover':
+        return `👑 ${params?.prev ?? ''} disconnected. ${params?.next ?? ''} is now the host.`;
+      case 'host_transferred':
+        return `👑 ${params?.prev ?? ''} handed host to ${params?.next ?? ''}.`;
+      case 'player_kicked':
+        return `🚫 ${params?.player ?? ''} was removed from the room.`;
+      case 'host_left_handover':
+        return `👑 ${params?.prev ?? ''} left the room. ${params?.next ?? ''} is now the host.`;
+      default:
+        return fallback;
+    }
+  },
   chatHeader: 'Chat',
   chatEmpty: 'No messages yet…',
   chatPlaceholder: 'Write a message...',
@@ -749,6 +817,33 @@ const FR: TranslationBundle = {
   awardFastest: 'Le plus rapide',
   awardAccuracy: 'Meilleure précision',
   awardStreak: 'Série imparable',
+  awardFastestDetail: (sec) => `${sec.toFixed(1).replace('.', ',')}s moy.`,
+  awardAccuracyDetail: (pct) => `${pct}% de réussite`,
+  awardStreakDetail: (count) => `${count} de suite`,
+  leaveConfirmTitle: 'Quitter la partie ?',
+  leaveConfirmDesc: 'Votre grille et votre score sont conservés si vous revenez depuis cet appareil.',
+  stayInGame: 'Rester',
+  leaveNow: 'Quitter',
+  formatNotice: (code, params, fallback) => {
+    switch (code) {
+      case 'chat_enabled':
+        return '💬 L’hôte a activé le chat.';
+      case 'chat_disabled':
+        return '🔕 L’hôte a désactivé le chat.';
+      case 'one_away_bingo':
+        return `🔥 Plus qu’1 case pour ${params?.player ?? ''} avant le BINGO !`;
+      case 'host_disconnected_handover':
+        return `👑 ${params?.prev ?? ''} s’est déconnecté. ${params?.next ?? ''} est maintenant l’hôte.`;
+      case 'host_transferred':
+        return `👑 ${params?.prev ?? ''} a passé le rôle d’hôte à ${params?.next ?? ''}.`;
+      case 'player_kicked':
+        return `🚫 ${params?.player ?? ''} a été exclu du salon.`;
+      case 'host_left_handover':
+        return `👑 ${params?.prev ?? ''} a quitté le salon. ${params?.next ?? ''} est maintenant l’hôte.`;
+      default:
+        return fallback;
+    }
+  },
   chatEmpty: 'Aucun message…',
   chatPlaceholder: 'Écrire un message...',
   close: 'Fermer',
@@ -901,6 +996,33 @@ const DE: TranslationBundle = {
   awardAccuracy: 'Beste Trefferquote',
   awardStreak: 'Längste Serie',
   chatEmpty: 'Noch keine Nachrichten…',
+  awardFastestDetail: (sec) => `Ø ${sec.toFixed(1).replace('.', ',')}s`,
+  awardAccuracyDetail: (pct) => `${pct}% Treffer`,
+  awardStreakDetail: (count) => `${count} in Folge`,
+  leaveConfirmTitle: 'Spiel verlassen?',
+  leaveConfirmDesc: 'Deine Karte und Punkte bleiben gespeichert, wenn du von diesem Gerät zurückkehrst.',
+  stayInGame: 'Weiterspielen',
+  leaveNow: 'Verlassen',
+  formatNotice: (code, params, fallback) => {
+    switch (code) {
+      case 'chat_enabled':
+        return '💬 Der Host hat den Chat aktiviert.';
+      case 'chat_disabled':
+        return '🔕 Der Host hat den Chat deaktiviert.';
+      case 'one_away_bingo':
+        return `🔥 ${params?.player ?? ''} fehlt nur noch 1 Feld zum BINGO!`;
+      case 'host_disconnected_handover':
+        return `👑 ${params?.prev ?? ''} hat die Verbindung verloren. ${params?.next ?? ''} ist jetzt Host.`;
+      case 'host_transferred':
+        return `👑 ${params?.prev ?? ''} hat die Host-Rolle an ${params?.next ?? ''} übergeben.`;
+      case 'player_kicked':
+        return `🚫 ${params?.player ?? ''} wurde aus dem Raum entfernt.`;
+      case 'host_left_handover':
+        return `👑 ${params?.prev ?? ''} hat den Raum verlassen. ${params?.next ?? ''} ist jetzt Host.`;
+      default:
+        return fallback;
+    }
+  },
   chatPlaceholder: 'Nachricht schreiben...',
   close: 'Schließen',
   scanToJoin: 'Scannen zum Beitreten',
@@ -1051,6 +1173,33 @@ const IT: TranslationBundle = {
   awardFastest: 'Più veloce',
   awardAccuracy: 'Migliore precisione',
   awardStreak: 'Serie imbattibile',
+  awardFastestDetail: (sec) => `${sec.toFixed(1).replace('.', ',')}s media`,
+  awardAccuracyDetail: (pct) => `${pct}% precisione`,
+  awardStreakDetail: (count) => `${count} di fila`,
+  leaveConfirmTitle: 'Uscire dalla partita?',
+  leaveConfirmDesc: 'La tua cartella e i punti restano salvati se rientri da questo dispositivo.',
+  stayInGame: 'Resta',
+  leaveNow: 'Esci',
+  formatNotice: (code, params, fallback) => {
+    switch (code) {
+      case 'chat_enabled':
+        return '💬 L’host ha attivato la chat.';
+      case 'chat_disabled':
+        return '🔕 L’host ha disattivato la chat.';
+      case 'one_away_bingo':
+        return `🔥 A ${params?.player ?? ''} manca solo 1 casella per BINGO!`;
+      case 'host_disconnected_handover':
+        return `👑 ${params?.prev ?? ''} si è disconnesso. ${params?.next ?? ''} è ora l’host.`;
+      case 'host_transferred':
+        return `👑 ${params?.prev ?? ''} ha passato il ruolo di host a ${params?.next ?? ''}.`;
+      case 'player_kicked':
+        return `🚫 ${params?.player ?? ''} è stato espulso dalla stanza.`;
+      case 'host_left_handover':
+        return `👑 ${params?.prev ?? ''} ha lasciato la stanza. ${params?.next ?? ''} è ora l’host.`;
+      default:
+        return fallback;
+    }
+  },
   chatEmpty: 'Nessun messaggio…',
   chatPlaceholder: 'Scrivi un messaggio...',
   close: 'Chiudi',
@@ -1201,6 +1350,33 @@ const PT: TranslationBundle = {
   awardFastest: 'Mais rápido',
   awardAccuracy: 'Melhor precisão',
   awardStreak: 'Sequência imbatível',
+  awardFastestDetail: (sec) => `${sec.toFixed(1).replace('.', ',')}s média`,
+  awardAccuracyDetail: (pct) => `${pct}% de acertos`,
+  awardStreakDetail: (count) => `${count} seguidos`,
+  leaveConfirmTitle: 'Sair da partida?',
+  leaveConfirmDesc: 'Sua cartela e pontuação ficam salvas se você voltar deste dispositivo.',
+  stayInGame: 'Continuar',
+  leaveNow: 'Sair',
+  formatNotice: (code, params, fallback) => {
+    switch (code) {
+      case 'chat_enabled':
+        return '💬 O anfitrião ativou o chat.';
+      case 'chat_disabled':
+        return '🔕 O anfitrião desativou o chat.';
+      case 'one_away_bingo':
+        return `🔥 Falta só 1 casa para ${params?.player ?? ''} fazer BINGO!`;
+      case 'host_disconnected_handover':
+        return `👑 ${params?.prev ?? ''} desconectou. ${params?.next ?? ''} agora é o anfitrião.`;
+      case 'host_transferred':
+        return `👑 ${params?.prev ?? ''} passou o controle para ${params?.next ?? ''}.`;
+      case 'player_kicked':
+        return `🚫 ${params?.player ?? ''} foi expulso da sala.`;
+      case 'host_left_handover':
+        return `👑 ${params?.prev ?? ''} saiu da sala. ${params?.next ?? ''} agora é o anfitrião.`;
+      default:
+        return fallback;
+    }
+  },
   chatEmpty: 'Nenhuma mensagem ainda…',
   chatPlaceholder: 'Escreva uma mensagem...',
   close: 'Fechar',

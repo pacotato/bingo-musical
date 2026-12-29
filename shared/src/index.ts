@@ -286,6 +286,22 @@ export interface EndGameAward {
   title: string;
   playerName: string;
   detail: string;
+  value?: number;
+}
+
+export type RoomNoticeCode =
+  | 'chat_enabled'
+  | 'chat_disabled'
+  | 'one_away_bingo'
+  | 'host_disconnected_handover'
+  | 'host_transferred'
+  | 'player_kicked'
+  | 'host_left_handover';
+
+export interface RoomNoticePayload {
+  message: string;
+  code?: RoomNoticeCode;
+  params?: Record<string, string>;
 }
 
 export interface RevealedAnswer {

@@ -52,7 +52,7 @@ export const QrModal: React.FC<QrModalProps> = ({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Cerrar"
+          aria-label={t.close}
           className="absolute right-3.5 top-3.5 rounded-full p-1.5 text-white/45 hover:bg-white/10 hover:text-white transition"
         >
           <X className="h-4 w-4" />

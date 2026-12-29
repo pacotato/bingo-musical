@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   ChatMessage,
   RoomActionResult,
+  RoomNoticePayload,
   RoomPublicState,
   RoomSettings,
 } from '@bingo-musical/shared';
@@ -47,6 +48,8 @@ export const App: React.FC = () => {
 
   const sessionToken = useMemo(() => getSessionToken(), []);
   const activeRoomCodeRef = useRef<string | null>(null);
+  const tRef = useRef(t);
+  tRef.current = t;
 
   const showToast = useCallback((msg: string, durationMs = 3000) => {
     setToast(msg);
@@ -109,9 +112,14 @@ export const App: React.FC = () => {
       });
     };
 
-    const onRoomNotice = (payload: { message?: string }) => {
-      if (payload?.message) {
-        showToast(payload.message, 5000);
+    const onRoomNotice = (payload: RoomNoticePayload) => {
+      const text = tRef.current.formatNotice(
+        payload?.code,
+        payload?.params,
+        payload?.message ?? ''
+      );
+      if (text) {
+        showToast(text, 5000);
       }
     };
 

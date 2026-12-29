@@ -13,6 +13,7 @@ import {
   type PlayerPublic,
   type RevealedAnswer,
   type RoomActionResult,
+  type RoomNoticeCode,
   type RoomPublicState,
   type RoomSettings,
   type RoundPublicState,
@@ -228,8 +229,13 @@ export class RoomManager {
     return candidates[0] ?? null;
   }
 
-  private emitRoomNotice(room: InternalRoom, message: string): void {
-    this.io.to(room.code).emit('room:notice', { message });
+  private emitRoomNotice(
+    room: InternalRoom,
+    message: string,
+    code?: RoomNoticeCode,
+    params?: Record<string, string>
+  ): void {
+    this.io.to(room.code).emit('room:notice', { message, code, params });
   }
 
   private generateRoomCode(): string {
@@ -734,7 +740,8 @@ export class RoomManager {
         room,
         room.settings.chatEnabled
           ? '💬 El anfitrión ha activado el chat.'
-          : '🔕 El anfitrión ha desactivado el chat.'
+          : '🔕 El anfitrión ha desactivado el chat.',
+        room.settings.chatEnabled ? 'chat_enabled' : 'chat_disabled'
       );
     }
     return { ok: true, state: this.getRoomState(room) };
@@ -997,13 +1004,15 @@ export class RoomManager {
       }))
       .sort((a, b) => a.avgMs - b.avgMs);
     if (timed[0]) {
-      const sec = (timed[0].avgMs / 1000).toFixed(1).replace('.', ',');
+      const avgSec = Number((timed[0].avgMs / 1000).toFixed(1));
+      const sec = avgSec.toFixed(1).replace('.', ',');
       awards.push({
         id: 'fastest',
         emoji: '⚡',
         title: 'El más rápido',
         playerName: timed[0].player.name,
         detail: `${sec}s de media`,
+        value: avgSec,
       });
     }
 
@@ -1022,6 +1031,7 @@ export class RoomManager {
         title: 'Mejor puntería',
         playerName: accurate[0].player.name,
         detail: `${accurate[0].pct}% de aciertos`,
+        value: accurate[0].pct,
       });
     }
 
@@ -1036,6 +1046,7 @@ export class RoomManager {
         title: 'Racha imparable',
         playerName: streaks[0].name,
         detail: `${streaks[0].bestStreak} seguidos`,
+        value: streaks[0].bestStreak,
       });
     }
 
@@ -1155,7 +1166,9 @@ export class RoomManager {
         player.oneAwayAnnounced = true;
         this.emitRoomNotice(
           room,
-          `🔥 ¡A ${player.name} solo le falta 1 casilla para BINGO!`
+          `🔥 ¡A ${player.name} solo le falta 1 casilla para BINGO!`,
+          'one_away_bingo',
+          { player: player.name }
         );
       }
 
@@ -1300,7 +1313,9 @@ export class RoomManager {
     if (currentHost && currentHost.id !== nextHost.id) {
       this.emitRoomNotice(
         room,
-        `👑 ${currentHost.name} está desconectado. ${nextHost.name} es ahora el anfitrión.`
+        `👑 ${currentHost.name} está desconectado. ${nextHost.name} es ahora el anfitrión.`,
+        'host_disconnected_handover',
+        { prev: currentHost.name, next: nextHost.name }
       );
     }
   }
@@ -1336,7 +1351,9 @@ export class RoomManager {
     this.broadcastRoom(room);
     this.emitRoomNotice(
       room,
-      `👑 ${currentHost.name} ha cedido el mando a ${target.name}.`
+      `👑 ${currentHost.name} ha cedido el mando a ${target.name}.`,
+      'host_transferred',
+      { prev: currentHost.name, next: target.name }
     );
     return { ok: true };
   }
@@ -1384,7 +1401,12 @@ export class RoomManager {
     }
 
     this.broadcastRoom(room);
-    this.emitRoomNotice(room, `🚫 ${targetName} ha sido expulsado de la sala.`);
+    this.emitRoomNotice(
+      room,
+      `🚫 ${targetName} ha sido expulsado de la sala.`,
+      'player_kicked',
+      { player: targetName }
+    );
     return { ok: true };
   }
 
@@ -1431,7 +1453,9 @@ export class RoomManager {
         nextHost.isHost = true;
         this.emitRoomNotice(
           room,
-          `👑 ${leavingName} salió de la sala. ${nextHost.name} es ahora el anfitrión.`
+          `👑 ${leavingName} salió de la sala. ${nextHost.name} es ahora el anfitrión.`,
+          'host_left_handover',
+          { prev: leavingName, next: nextHost.name }
         );
       }
     }
@@ -1474,7 +1498,9 @@ export class RoomManager {
         this.broadcastRoom(room);
         this.emitRoomNotice(
           room,
-          `👑 ${disconnectedHostName} se ha desconectado. ${nextHost.name} es ahora el anfitrión.`
+          `👑 ${disconnectedHostName} se ha desconectado. ${nextHost.name} es ahora el anfitrión.`,
+          'host_disconnected_handover',
+          { prev: disconnectedHostName, next: nextHost.name }
         );
       }, HOST_DISCONNECT_GRACE_MS);
     }

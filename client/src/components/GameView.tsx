@@ -10,7 +10,6 @@ import {
   LogOut,
   Music2,
   Play,
-  QrCode,
   RotateCcw,
   Share2,
   Trophy,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   CATEGORIES,
+  type EndGameAward,
   type PlayerPublic,
   type RoomPublicState,
   type RoomSettings,
@@ -100,8 +100,10 @@ export const GameView: React.FC<GameViewProps> = ({
   const [revealTab, setRevealTab] = useState<'board' | 'answers'>('board');
   const [showHostMenu, setShowHostMenu] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
-  // Refs for reliable auto-submit right as timer reaches 0s
+  // Refs for reliable auto-submit right as timer reaches 0s & keyboard dismiss
+  const textInputRef = React.useRef<HTMLInputElement | null>(null);
   const textAnswerRef = React.useRef('');
   const yearAnswerRef = React.useRef(1995);
   const decadeAnswerRef = React.useRef(1990);
@@ -247,6 +249,7 @@ export const GameView: React.FC<GameViewProps> = ({
 
     if (!val) return;
     lastSubmittedRawRef.current = val;
+    textInputRef.current?.blur();
     onSubmitAnswer(val);
     setSubmittedDisplay(label);
   };
@@ -327,6 +330,23 @@ export const GameView: React.FC<GameViewProps> = ({
     return fallback;
   };
 
+  const awardDetailFor = (award: EndGameAward) => {
+    if (typeof award.value === 'number') {
+      if (award.id === 'fastest') return t.awardFastestDetail(award.value);
+      if (award.id === 'accuracy') return t.awardAccuracyDetail(award.value);
+      if (award.id === 'streak') return t.awardStreakDetail(award.value);
+    }
+    return award.detail;
+  };
+
+  const handleLeaveClick = () => {
+    if (room.phase === 'finished') {
+      onLeave();
+    } else {
+      setShowLeaveConfirm(true);
+    }
+  };
+
   return (
     <div className="min-h-dvh bg-disco pb-28">
       {/* Minimal Header */}
@@ -349,7 +369,7 @@ export const GameView: React.FC<GameViewProps> = ({
               onClick={onToggleMute}
               aria-label={muted ? t.unmute : t.mute}
               title={muted ? t.unmuteTooltip : t.muteTooltip}
-              className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
+              className={`flex h-8 items-center gap-1.5 rounded-xl px-2 min-[420px]:px-2.5 text-xs font-semibold transition active:scale-95 ${
                 muted
                   ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
                   : 'bg-white/[0.06] text-white/75 hover:bg-white/10'
@@ -357,13 +377,13 @@ export const GameView: React.FC<GameViewProps> = ({
             >
               {muted ? (
                 <>
-                  <Volume2 className="h-3.5 w-3.5" />
-                  <span>{t.unmute}</span>
+                  <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden min-[420px]:inline">{t.unmute}</span>
                 </>
               ) : (
                 <>
-                  <VolumeX className="h-3.5 w-3.5" />
-                  <span>{t.mute}</span>
+                  <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden min-[420px]:inline">{t.mute}</span>
                 </>
               )}
             </button>
@@ -386,26 +406,16 @@ export const GameView: React.FC<GameViewProps> = ({
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
-              aria-label={t.qrCode}
-              title={t.qrCode}
-              className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/55 hover:text-white transition"
-            >
-              <QrCode className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={onShareLink}
               aria-label={t.invite}
               title={t.inviteTooltip}
-              className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/55 hover:text-white transition"
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/60 hover:text-white transition"
             >
               <Share2 className="h-4 w-4" />
             </button>
 
             <button
               type="button"
-              onClick={onLeave}
+              onClick={handleLeaveClick}
               aria-label={t.leaveRoom}
               title={t.leaveRoom}
               className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/45 hover:text-white transition"
@@ -449,16 +459,18 @@ export const GameView: React.FC<GameViewProps> = ({
 
         {/* ==================== PHASE: SPINNING ==================== */}
         {room.phase === 'spinning' && round && (
-          <CategoryRoulette
-            difficulty={room.settings.difficulty}
-            targetCategory={round.category}
-            roundNumber={round.roundNumber}
-          />
+          <div key={`spin-${round.roundNumber}`} className="animate-phase-in">
+            <CategoryRoulette
+              difficulty={room.settings.difficulty}
+              targetCategory={round.category}
+              roundNumber={round.roundNumber}
+            />
+          </div>
         )}
 
         {/* ==================== PHASE: PLAYING ==================== */}
         {room.phase === 'playing' && round && catMeta && catStr && (
-          <div className="space-y-5">
+          <div key={`play-${round.roundNumber}`} className="space-y-5 animate-phase-in">
             {/* Compact Question Header */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -515,6 +527,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   className="space-y-3"
                 >
                   <input
+                    ref={textInputRef}
                     type="text"
                     value={textAnswer}
                     onChange={(e) => setTextAnswer(e.target.value)}
@@ -680,7 +693,7 @@ export const GameView: React.FC<GameViewProps> = ({
 
         {/* ==================== PHASE: REVEAL ==================== */}
         {room.phase === 'reveal' && round && catMeta && catStr && round.revealedSong && (
-          <div className="space-y-4">
+          <div key={`reveal-${round.roundNumber}`} className="space-y-4 animate-phase-in">
             {/* Prominent Acertaste / Fallaste Result Banner */}
             {myRevealAnswer && (
               <section
@@ -994,7 +1007,7 @@ export const GameView: React.FC<GameViewProps> = ({
 
         {/* ==================== PHASE: FINISHED (BINGO!) ==================== */}
         {room.phase === 'finished' && (
-          <div className="space-y-5">
+          <div key="finished" className="space-y-5 animate-phase-in">
             <section className="rounded-3xl bg-white/[0.05] p-6 text-center ring-1 ring-amber-400/35">
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-amber-400/15">
                 <Trophy className="h-7 w-7 text-amber-300" />
@@ -1040,7 +1053,7 @@ export const GameView: React.FC<GameViewProps> = ({
                       </div>
                     </div>
                     <span className="rounded-full bg-white/[0.07] px-2.5 py-1 text-[11px] font-bold text-amber-300">
-                      {award.detail}
+                      {awardDetailFor(award)}
                     </span>
                   </div>
                 ))}
@@ -1145,6 +1158,44 @@ export const GameView: React.FC<GameViewProps> = ({
         onShareLink={onShareLink}
         onClose={() => setShowQrModal(false)}
       />
+
+      {showLeaveConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-5 backdrop-blur-sm"
+          onClick={() => setShowLeaveConfirm(false)}
+        >
+          <div
+            className="animate-phase-in w-full max-w-xs rounded-3xl bg-[#131522] p-5 text-center ring-1 ring-white/10 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-extrabold text-white">
+              {t.leaveConfirmTitle}
+            </h3>
+            <p className="mt-1.5 text-xs leading-relaxed text-white/55">
+              {t.leaveConfirmDesc}
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setShowLeaveConfirm(false)}
+                className="rounded-xl bg-white/[0.08] py-2.5 text-xs font-bold text-white/85 hover:bg-white/15 active:scale-95 transition"
+              >
+                {t.stayInGame}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLeaveConfirm(false);
+                  onLeave();
+                }}
+                className="rounded-xl bg-rose-500 py-2.5 text-xs font-bold text-white hover:bg-rose-400 active:scale-95 transition"
+              >
+                {t.leaveNow}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
