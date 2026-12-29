@@ -377,7 +377,7 @@ const ES: TranslationBundle = {
     },
     {
       title: 'Tacha tu cartón',
-      desc: 'Si aciertas, tienes 10 segundos para elegir y tachar una casilla de ese color en tu cartón 5×5.',
+      desc: 'Si aciertas, tienes 20 segundos para elegir y tachar una casilla de ese color en tu cartón 5×5.',
     },
     {
       title: '¡Canta BINGO!',
@@ -419,6 +419,7 @@ const ES: TranslationBundle = {
     anime: 'Anime & Openings',
     videogames: 'Videojuegos',
     movies: 'Cine & Series',
+    soundtracks: 'Bandas Sonoras',
   },
 };
 
@@ -589,7 +590,7 @@ const EN: TranslationBundle = {
     },
     {
       title: 'Mark your card',
-      desc: 'If you’re right, you have 10 seconds to pick and cross off a matching-color square on your 5×5 board.',
+      desc: 'If you’re right, you have 20 seconds to pick and cross off a matching-color square on your 5×5 board.',
     },
     {
       title: 'Call BINGO!',
@@ -631,6 +632,7 @@ const EN: TranslationBundle = {
     anime: 'Anime & Openings',
     videogames: 'Video Games',
     movies: 'Movies & TV',
+    soundtracks: 'Movie Soundtracks',
   },
 };
 
@@ -789,6 +791,7 @@ const FR: TranslationBundle = {
     anime: 'Anime & Openings',
     videogames: 'Jeux Vidéo',
     movies: 'Ciné & Séries',
+    soundtracks: 'Bandes Originales',
   },
 };
 
@@ -939,6 +942,7 @@ const DE: TranslationBundle = {
     anime: 'Anime & Openings',
     videogames: 'Videospiele',
     movies: 'Film & Serie',
+    soundtracks: 'Filmmusik',
   },
 };
 
@@ -1089,6 +1093,7 @@ const IT: TranslationBundle = {
     anime: 'Anime & Sigle',
     videogames: 'Videogiochi',
     movies: 'Cinema & Serie',
+    soundtracks: 'Colonne Sonore',
   },
 };
 
@@ -1238,6 +1243,7 @@ const PT: TranslationBundle = {
     anime: 'Anime & Openings',
     videogames: 'Videogames',
     movies: 'Cinema & Séries',
+    soundtracks: 'Trilhas Sonoras',
   },
 };
 

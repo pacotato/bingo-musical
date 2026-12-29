@@ -571,7 +571,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                       {t.roundTime}
                     </div>
                     <div className="grid grid-cols-3 gap-2">
-                      {[20, 25, 30].map((sec) => {
+                      {[25, 35, 45].map((sec) => {
                         const active = room.settings.roundDurationSec === sec;
                         return (
                           <button

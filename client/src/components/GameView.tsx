@@ -176,7 +176,7 @@ export const GameView: React.FC<GameViewProps> = ({
     return () => window.clearInterval(id);
   }, [room.phase, round?.playEndsAt, round?.roundNumber, catMeta, serverTimeOffsetMs, onSubmitAnswer]);
 
-  // Countdown tick for 10s bingo cell marking window during reveal
+  // Countdown tick for 20s bingo cell marking window during reveal
   useEffect(() => {
     if (room.phase !== 'reveal' || !round?.markEndsAt) {
       setMarkRemainingSec(0);
@@ -743,7 +743,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   <div className="shrink-0 rounded-xl bg-black/35 px-3 py-1.5 text-center ring-1 ring-emerald-400/40">
                     <span
                       className={`font-mono text-2xl font-black tabular-nums ${
-                        markRemainingSec <= 3
+                        markRemainingSec <= 5
                           ? 'text-amber-300 animate-pulse'
                           : 'text-white'
                       }`}
@@ -844,7 +844,7 @@ export const GameView: React.FC<GameViewProps> = ({
                       </span>
                       <span
                         className={`font-mono ${
-                          markRemainingSec <= 3
+                          markRemainingSec <= 5
                             ? 'text-amber-300'
                             : 'text-white/70'
                         }`}
@@ -856,9 +856,9 @@ export const GameView: React.FC<GameViewProps> = ({
                       <div
                         className="h-full rounded-full transition-all duration-300"
                         style={{
-                          width: `${Math.min(100, (markRemainingSec / 10) * 100)}%`,
+                          width: `${Math.min(100, (markRemainingSec / 20) * 100)}%`,
                           backgroundColor:
-                            markRemainingSec <= 3
+                            markRemainingSec <= 5
                               ? '#fbbf24'
                               : catMeta.colorHex,
                         }}

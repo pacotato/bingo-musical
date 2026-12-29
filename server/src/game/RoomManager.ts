@@ -102,7 +102,7 @@ const DEFAULT_SETTINGS: RoomSettings = {
   packs: ['international', 'spanish'],
   audioMode: 'all',
   chatEnabled: true,
-  roundDurationSec: 25,
+  roundDurationSec: 35,
   winMode: 'one_line',
   eraFilter: 'all',
 };
@@ -148,7 +148,7 @@ export function isChatSpoiler(
 }
 
 const SPIN_DURATION_MS = 8000; // 4.8s roulette spin + 3.2s bold category reveal
-const MARK_DURATION_MS = 10000; // 10s window to pick a bingo cell after reveal
+const MARK_DURATION_MS = 20000; // 20s window to pick a bingo cell after reveal
 const HOST_DISCONNECT_GRACE_MS = 4000; // 4s grace for quick refresh before auto-transferring host
 const MAX_CHAT_HISTORY = 100;
 const MAX_CHAT_LENGTH = 200;
@@ -259,7 +259,7 @@ export class RoomManager {
         : audioMode !== 'host_only';
     const duration = Number(partial?.roundDurationSec);
     const roundDurationSec =
-      Number.isFinite(duration) && duration >= 15 && duration <= 45
+      Number.isFinite(duration) && duration >= 15 && duration <= 60
         ? Math.round(duration)
         : DEFAULT_SETTINGS.roundDurationSec;
     const winMode: WinMode =

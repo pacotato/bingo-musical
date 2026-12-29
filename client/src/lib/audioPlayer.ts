@@ -115,11 +115,12 @@ class AudioController {
     return this.muted;
   }
 
-  public playTrack(url: string, offsetSeconds = 0): void {
+  public playTrack(url: string, offsetSeconds = 0, loop = false): void {
     this.stopRouletteMusic();
     const isSame = this.currentSrc === url;
     this.currentSrc = url;
     this.audio.muted = this.muted;
+    this.audio.loop = loop;
 
     if (!isSame) {
       this.audio.src = url;
@@ -163,6 +164,7 @@ class AudioController {
   public stop(): void {
     this.stopRouletteMusic();
     this.currentSrc = null;
+    this.audio.loop = false;
     this.audio.pause();
     this.audio.currentTime = 0;
     this.setBlocked(false);
@@ -170,6 +172,7 @@ class AudioController {
 
   public pause(): void {
     this.stopRouletteMusic();
+    this.audio.loop = false;
     this.audio.pause();
   }
 

@@ -1,6 +1,7 @@
 import type { EraFilter, PackId } from '@bingo-musical/shared';
 import { EXTRA_SONGS } from './extraSongs.js';
 import { MORE_SONGS } from './moreSongs.js';
+import { SOUNDTRACKS_SONGS } from './soundtracksSongs.js';
 
 export interface SongEntry {
   id: string;
@@ -1861,6 +1862,16 @@ const DISNEY_EXISTING_IDS = new Set([
   'mov-10', 'mov-21', 'mov-30', 'mov-31',
 ]);
 
+// Existing iconic movie soundtrack scores & themes that also belong in Bandas Sonoras
+const SOUNDTRACK_EXISTING_IDS = new Set([
+  'mov-01', 'mov-02', 'mov-03', 'mov-04', 'mov-05', 'mov-06', 'mov-07', 'mov-08',
+  'mov-09', 'mov-10', 'mov-12', 'mov-14', 'mov-15', 'mov-17', 'mov-19', 'mov-20',
+  'mov-22', 'mov-24', 'mov-26', 'mov-27', 'mov-28', 'mov-29', 'mov-30',
+  'm-mov-01', 'm-mov-02', 'm-mov-03', 'm-mov-04', 'm-mov-05', 'm-mov-06',
+  'm-mov-07', 'm-mov-08', 'm-mov-12',
+  'ani-25', 'ani-26',
+]);
+
 function enrichBaseSong(song: SongEntry): SongEntry {
   const packSet = new Set<PackId>(song.packs);
   // Any non-videogame/non-anime song released in the 80s or 90s joins Puro 80s & 90s
@@ -1877,13 +1888,24 @@ function enrichBaseSong(song: SongEntry): SongEntry {
   if (DISNEY_EXISTING_IDS.has(song.id)) {
     packSet.add('disney');
   }
+  if (SOUNDTRACK_EXISTING_IDS.has(song.id)) {
+    packSet.add('soundtracks');
+  }
   return { ...song, packs: Array.from(packSet) };
+}
+
+function tagExistingSoundtrack(song: SongEntry): SongEntry {
+  if (!SOUNDTRACK_EXISTING_IDS.has(song.id) || song.packs.includes('soundtracks')) {
+    return song;
+  }
+  return { ...song, packs: [...song.packs, 'soundtracks'] };
 }
 
 export const SONGS: SongEntry[] = [
   ...BASE_SONGS.map(enrichBaseSong),
-  ...EXTRA_SONGS,
-  ...MORE_SONGS,
+  ...EXTRA_SONGS.map(tagExistingSoundtrack),
+  ...MORE_SONGS.map(tagExistingSoundtrack),
+  ...SOUNDTRACKS_SONGS,
 ];
 
 export const SONG_BY_ID = new Map<string, SongEntry>(

@@ -173,7 +173,7 @@ export const App: React.FC = () => {
     } else if (room?.phase === 'playing' && playingAudioUrl) {
       const nowServer = Date.now() + serverTimeOffsetMs;
       const elapsedSec = playStartedAt ? Math.max(0, (nowServer - playStartedAt) / 1000) : 0;
-      audioController.playTrack(playingAudioUrl, elapsedSec);
+      audioController.playTrack(playingAudioUrl, elapsedSec % 30, true);
     } else if (room?.phase === 'finished') {
       audioController.stop();
       audioController.playBingoFanfare();

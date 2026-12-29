@@ -15,7 +15,8 @@ export type PackId =
   | 'disney'
   | 'anime'
   | 'videogames'
-  | 'movies';
+  | 'movies'
+  | 'soundtracks';
 
 export type CategoryId =
   | 'title'
@@ -223,6 +224,12 @@ export const MUSIC_PACKS: PackMeta[] = [
     name: 'Cine & Series',
     emoji: '🎬',
     description: 'Temas inolvidables de películas y series',
+  },
+  {
+    id: 'soundtracks',
+    name: 'Bandas Sonoras',
+    emoji: '🎼',
+    description: 'Bandas sonoras épicas e inolvidables de películas',
   },
 ];
 
