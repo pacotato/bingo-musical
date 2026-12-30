@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Disc3, HelpCircle, Plus, Users } from 'lucide-react';
+import { ArrowRight, Disc3, HelpCircle, Plus, Users, WifiOff } from 'lucide-react';
 import { audioController } from '../lib/audioPlayer';
 import { useI18n } from '../lib/i18n';
 import { AboutBadge } from './AboutBadge';
 import { HowToPlayModal } from './HowToPlayModal';
 import { LanguagePicker } from './LanguagePicker';
+import { OfflineModal } from './OfflineModal';
 import { ThemeToggle } from './ThemeToggle';
 
 interface RoomInviteSummary {
@@ -43,6 +44,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   );
   const [inviteInfo, setInviteInfo] = useState<RoomInviteSummary | null>(null);
   const [showRules, setShowRules] = useState(false);
+  const [showOffline, setShowOffline] = useState(false);
 
   useEffect(() => {
     if (!inviteRoomCode) {
@@ -237,19 +239,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         <div className="mt-6 flex flex-col items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setShowRules(true)}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-white/55 hover:text-white transition"
-          >
-            <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
-            <span>{t.howToPlay}</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowRules(true)}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-white/55 hover:text-white transition"
+            >
+              <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
+              <span>{t.howToPlay}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowOffline(true)}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-amber-300/80 hover:text-amber-200 transition"
+            >
+              <WifiOff className="h-3.5 w-3.5" />
+              <span>Offline</span>
+            </button>
+          </div>
           <AboutBadge />
         </div>
       </div>
 
       <HowToPlayModal open={showRules} onClose={() => setShowRules(false)} />
+      <OfflineModal open={showOffline} onClose={() => setShowOffline(false)} />
     </div>
   );
 };

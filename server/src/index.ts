@@ -14,6 +14,7 @@ import {
   type RoomSettings,
 } from '@bingo-musical/shared';
 import { SONG_BY_ID, SONGS } from './data/songs.js';
+import { SPECIAL_SONG_META } from './data/specialMeta.js';
 import { clearMediaCacheEntry, resolveSongMedia } from './services/musicResolver.js';
 import {
   getOfflineEntry,
@@ -99,6 +100,37 @@ app.get('/api/packs', (_req, res) => {
     totalUniqueSongs: playableSongs.length,
     offlineMode: offline.offlineMode,
   });
+});
+
+app.get('/api/offline-catalog', (_req, res) => {
+  const songs = SONGS.map((s) => {
+    const sp = SPECIAL_SONG_META[s.id];
+    return {
+      id: s.id,
+      title: s.title,
+      artist: s.artist,
+      year: s.year,
+      packs: s.packs,
+      ...(sp
+        ? {
+            workTitle: sp.workTitle,
+            leadStar: sp.leadStar,
+            mediaFormat: sp.mediaFormat,
+            country: sp.country,
+            gameOrigin: sp.gameOrigin,
+            eurovisionCountry: sp.eurovisionCountry,
+            eurovisionWinner: sp.eurovisionWinner,
+            classicalCentury: sp.classicalCentury,
+            composerCountry: sp.composerCountry,
+            tvKind: sp.tvKind,
+            christmasKind: sp.christmasKind,
+            christmasLang: sp.christmasLang,
+          }
+        : {}),
+    };
+  });
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.json({ songs });
 });
 
 app.get('/api/rooms/:code', (req, res) => {
