@@ -1,9 +1,10 @@
 import type { SongEntry } from '../data/songs.js';
+import { getOfflineEntry, isOfflineMode } from './offlineCache.js';
 
 export interface ResolvedTrackMedia {
   previewUrl: string;
   artworkUrl: string | null;
-  source: 'itunes' | 'deezer';
+  source: 'itunes' | 'deezer' | 'local';
   contentType: string;
   resolvedAt: number;
 }
@@ -39,7 +40,7 @@ function isBadCover(trackName: string, artistName: string, expectedArtist: strin
   return penaltyWords.some((w) => combined.includes(w) && !expectedLower.includes(w));
 }
 
-async function searchItunes(song: SongEntry, country = 'ES'): Promise<ResolvedTrackMedia | null> {
+export async function searchItunes(song: SongEntry, country = 'ES'): Promise<ResolvedTrackMedia | null> {
   const url = `https://itunes.apple.com/search?term=${encodeURIComponent(song.searchQuery)}&entity=song&limit=8&country=${country}`;
   const res = await fetch(url, {
     headers: { 'User-Agent': 'BingoMusical/1.0' },
@@ -89,7 +90,7 @@ async function searchItunes(song: SongEntry, country = 'ES'): Promise<ResolvedTr
   };
 }
 
-async function searchDeezer(song: SongEntry): Promise<ResolvedTrackMedia | null> {
+export async function searchDeezer(song: SongEntry): Promise<ResolvedTrackMedia | null> {
   const url = `https://api.deezer.com/search?q=${encodeURIComponent(song.searchQuery)}&limit=8`;
   const res = await fetch(url, {
     headers: { 'User-Agent': 'BingoMusical/1.0' },
@@ -136,6 +137,23 @@ async function searchDeezer(song: SongEntry): Promise<ResolvedTrackMedia | null>
 }
 
 export async function resolveSongMedia(song: SongEntry): Promise<ResolvedTrackMedia | null> {
+  // Prefer local offline-cache when available (instant, zero internet needed)
+  const local = getOfflineEntry(song.id);
+  if (local) {
+    return {
+      previewUrl: 'local',
+      artworkUrl: local.artPath ? `/api/art/${encodeURIComponent(song.id)}` : null,
+      source: 'local',
+      contentType: local.contentType,
+      resolvedAt: Date.now(),
+    };
+  }
+
+  // Never stall waiting for external APIs when running strictly offline
+  if (isOfflineMode()) {
+    return null;
+  }
+
   const cached = mediaCache.get(song.id);
   if (cached && Date.now() - cached.resolvedAt < CACHE_TTL_MS) {
     return cached;

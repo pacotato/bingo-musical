@@ -28,6 +28,11 @@ import {
 import { getSongsForPacks, type SongEntry } from '../data/songs.js';
 import { getSpecialMeta, SPECIAL_SONG_META } from '../data/specialMeta.js';
 import { resolveSongMedia } from '../services/musicResolver.js';
+import { filterSongsForOffline } from '../services/offlineCache.js';
+
+function getPlayableSongs(packs: PackId[], eraFilter: EraFilter): SongEntry[] {
+  return filterSongsForOffline(getSongsForPacks(packs, eraFilter));
+}
 import {
   checkCardWin,
   generateBalancedBingoCard,
@@ -519,7 +524,7 @@ export class RoomManager {
       departedPlayers: new Map(),
       bannedSessionTokens: new Set(),
       bannedIps: new Set(),
-      deck: shuffle(getSongsForPacks(settings.packs, settings.eraFilter)),
+      deck: shuffle(getPlayableSongs(settings.packs, settings.eraFilter)),
       recentCategories: [],
       currentRound: null,
       winnerIds: [],
@@ -771,7 +776,7 @@ export class RoomManager {
 
     if (room.phase === 'lobby') {
       room.deck = shuffle(
-        getSongsForPacks(room.settings.packs, room.settings.eraFilter)
+        getPlayableSongs(room.settings.packs, room.settings.eraFilter)
       );
       if (prevCatsKey !== nextCatsKey) {
         const cats = this.getActiveCategories(room);
@@ -836,7 +841,7 @@ export class RoomManager {
   private drawNextSong(room: InternalRoom): SongEntry {
     if (room.deck.length === 0) {
       room.deck = shuffle(
-        getSongsForPacks(room.settings.packs, room.settings.eraFilter)
+        getPlayableSongs(room.settings.packs, room.settings.eraFilter)
       );
     }
     return room.deck.pop()!;
@@ -1261,7 +1266,7 @@ export class RoomManager {
     room.recentCategories = [];
     room.departedPlayers.clear();
     room.deck = shuffle(
-      getSongsForPacks(room.settings.packs, room.settings.eraFilter)
+      getPlayableSongs(room.settings.packs, room.settings.eraFilter)
     );
 
     const cats = this.getActiveCategories(room);

@@ -7,3 +7,4 @@ server/dist/
 *.log
 *.tsbuildinfo
 .DS_Store
+offline-cache/

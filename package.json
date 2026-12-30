@@ -15,7 +15,9 @@
     "dev": "concurrently -n API,WEB -c cyan,magenta \"npm --workspace=server run dev\" \"npm --workspace=client run dev\"",
     "build": "npm --workspace=client run build && npm --workspace=server run build",
     "start": "npm --workspace=server run start",
-    "test": "npm --workspace=server run test"
+    "test": "npm --workspace=server run test",
+    "offline:download": "npm --workspace=server run offline:download",
+    "offline:start": "npm --workspace=server run offline:start"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

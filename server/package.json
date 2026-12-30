@@ -7,7 +7,9 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc --noEmit",
     "start": "tsx src/index.ts",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/**/*.test.ts",
+    "offline:download": "tsx scripts/downloadOffline.ts",
+    "offline:start": "tsx scripts/startOffline.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

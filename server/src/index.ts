@@ -1,4 +1,5 @@
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,12 @@ import {
 } from '@bingo-musical/shared';
 import { SONG_BY_ID, SONGS } from './data/songs.js';
 import { clearMediaCacheEntry, resolveSongMedia } from './services/musicResolver.js';
+import {
+  getOfflineEntry,
+  getOfflineStats,
+  hasOfflineAudio,
+  isOfflineMode,
+} from './services/offlineCache.js';
 import { RoomManager } from './game/RoomManager.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -67,15 +74,31 @@ function sanitizeFeedbackMessage(raw: unknown): string {
 // --- REST Endpoints ---
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, songsCount: SONGS.length, timestamp: Date.now() });
+  const offline = getOfflineStats();
+  res.json({
+    ok: true,
+    songsCount: SONGS.length,
+    offlineMode: offline.offlineMode,
+    offlineAudioCount: offline.audioCount,
+    timestamp: Date.now(),
+  });
 });
 
 app.get('/api/packs', (_req, res) => {
+  const offline = getOfflineStats();
+  const useOfflineFilter = offline.offlineMode && offline.audioCount > 0;
+  const playableSongs = useOfflineFilter
+    ? SONGS.filter((s) => hasOfflineAudio(s.id))
+    : SONGS;
   const packsWithCounts = MUSIC_PACKS.map((pack) => ({
     ...pack,
-    songCount: SONGS.filter((s) => s.packs.includes(pack.id)).length,
+    songCount: playableSongs.filter((s) => s.packs.includes(pack.id)).length,
   }));
-  res.json({ packs: packsWithCounts, totalUniqueSongs: SONGS.length });
+  res.json({
+    packs: packsWithCounts,
+    totalUniqueSongs: playableSongs.length,
+    offlineMode: offline.offlineMode,
+  });
 });
 
 app.get('/api/rooms/:code', (req, res) => {
@@ -199,14 +222,68 @@ app.post('/api/feedback', async (req, res) => {
   }
 });
 
+app.get('/api/art/:songId', (req, res) => {
+  const entry = getOfflineEntry(req.params.songId);
+  if (!entry?.artPath) {
+    res.status(404).end();
+    return;
+  }
+  res.setHeader('Content-Type', entry.artContentType || 'image/jpeg');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  fs.createReadStream(entry.artPath).pipe(res);
+});
+
 /**
  * Seamless audio proxy with HTTP Range support (essential for iOS Safari & mobile browsers).
- * Keeps audio source completely integrated and avoids CORS / expiring token issues on clients.
+ * Serves from local offline-cache/ first when present (zero internet required).
  */
 app.get('/api/audio/:songId', async (req, res) => {
   const song = SONG_BY_ID.get(req.params.songId);
   if (!song) {
     res.status(404).json({ error: 'Canción no encontrada' });
+    return;
+  }
+
+  // Serve directly from local disk cache when available (works 100% offline!)
+  const offlineEntry = getOfflineEntry(song.id);
+  if (offlineEntry) {
+    try {
+      const stat = fs.statSync(offlineEntry.audioPath);
+      const total = stat.size;
+      const rangeHeader = req.headers.range;
+
+      res.setHeader('Content-Type', offlineEntry.contentType);
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+
+      if (rangeHeader) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+        if (match) {
+          const start = match[1] ? Number.parseInt(match[1], 10) : 0;
+          const end = match[2] ? Math.min(Number.parseInt(match[2], 10), total - 1) : total - 1;
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+            res.status(416).setHeader('Content-Range', `bytes */${total}`).end();
+            return;
+          }
+          res.status(206);
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+          res.setHeader('Content-Length', String(end - start + 1));
+          fs.createReadStream(offlineEntry.audioPath, { start, end }).pipe(res);
+          return;
+        }
+      }
+
+      res.status(200);
+      res.setHeader('Content-Length', String(total));
+      fs.createReadStream(offlineEntry.audioPath).pipe(res);
+      return;
+    } catch (err) {
+      console.error('[offline audio error]', song.id, err);
+    }
+  }
+
+  if (isOfflineMode()) {
+    res.status(404).json({ error: 'Audio no descargado en el caché offline' });
     return;
   }
 
@@ -460,6 +537,44 @@ if (clientDistDir) {
   });
 }
 
+function getLocalLanUrls(port: number): string[] {
+  const urls: string[] = [];
+  const nets = os.networkInterfaces();
+  for (const entries of Object.values(nets)) {
+    if (!entries) continue;
+    for (const net of entries) {
+      if (net.family === 'IPv4' && !net.internal) {
+        urls.push(`http://${net.address}:${port}`);
+      }
+    }
+  }
+  return urls;
+}
+
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`🎵 Bingo Musical server listening on http://0.0.0.0:${PORT}`);
+  const offline = getOfflineStats();
+  const lanUrls = getLocalLanUrls(PORT);
+  console.log(`\n🎵 Bingo Musical server listening on http://localhost:${PORT}`);
+  if (lanUrls.length > 0) {
+    console.log('📱 Red local (abre esta URL en los móviles):');
+    for (const u of lanUrls) {
+      console.log(`   → ${u}`);
+    }
+  }
+  if (offline.offlineMode) {
+    const mb = (offline.totalBytes / (1024 * 1024)).toFixed(1);
+    console.log(
+      `📦 MODO OFFLINE ACTIVO: ${offline.audioCount}/${SONGS.length} audios (${mb} MB) y ${offline.artCount} carátulas en ${offline.cacheDir}`
+    );
+    if (offline.audioCount === 0) {
+      console.log(
+        '⚠️  AVISO: No se encontraron audios offline. Ejecuta primero download-offline.bat (o npm run offline:download).'
+      );
+    }
+  } else if (offline.audioCount > 0) {
+    console.log(
+      `📦 Caché local detectado: ${offline.audioCount}/${SONGS.length} audios listos en disco.`
+    );
+  }
+  console.log('');
 });
