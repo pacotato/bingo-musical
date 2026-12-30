@@ -3,6 +3,7 @@ import { EXTRA_SONGS } from './extraSongs.js';
 import { MORE_SONGS } from './moreSongs.js';
 import { SOUNDTRACKS_SONGS } from './soundtracksSongs.js';
 import { POP_SONGS } from './popSongs.js';
+import { EXPANSION_200_SONGS } from './expansion200Songs.js';
 
 export interface SongEntry {
   id: string;
@@ -1919,6 +1920,7 @@ export const SONGS: SongEntry[] = [
   ...MORE_SONGS.map(tagExistingPacks),
   ...SOUNDTRACKS_SONGS,
   ...POP_SONGS,
+  ...EXPANSION_200_SONGS,
 ];
 
 export const SONG_BY_ID = new Map<string, SongEntry>(
