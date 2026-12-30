@@ -20,6 +20,10 @@ import {
 import {
   CATEGORIES,
   getCategoriesForRoom,
+  type ChristmasKindCode,
+  type ChristmasLangCode,
+  type ClassicalCenturyCode,
+  type ComposerCountryCode,
   type CountryCode,
   type EndGameAward,
   type GameOriginCode,
@@ -28,6 +32,7 @@ import {
   type ReactionEmoji,
   type RoomPublicState,
   type RoomSettings,
+  type TvKindCode,
 } from '@bingo-musical/shared';
 import { BingoBoard } from './BingoBoard';
 import { CategoryRoulette } from './CategoryRoulette';
@@ -270,6 +275,45 @@ export const GameView: React.FC<GameViewProps> = ({
           return `💻 ${t.gamePcMulti}`;
       }
     }
+    if (inputType === 'eurovision_winner') {
+      return val === 'yes' ? `🏆 ${t.euroWon}` : `🎤 ${t.euroNotWon}`;
+    }
+    if (inputType === 'classical_century') {
+      switch (val as ClassicalCenturyCode) {
+        case '17':
+          return `${t.centuryPrefix} XVII (1600s)`;
+        case '18':
+          return `${t.centuryPrefix} XVIII (1700s)`;
+        case '19':
+          return `${t.centuryPrefix} XIX (1800s)`;
+        case '20':
+          return `${t.centuryPrefix} XX (1900s)`;
+      }
+    }
+    if (inputType === 'composer_country') {
+      switch (val as ComposerCountryCode) {
+        case 'de_at':
+          return `🇩🇪 ${t.composerDeAt}`;
+        case 'it':
+          return `🇮🇹 ${t.composerIt}`;
+        case 'fr':
+          return `🇫🇷 ${t.composerFr}`;
+        case 'other':
+          return `🌍 ${t.composerOther}`;
+      }
+    }
+    if (inputType === 'before_1850') {
+      return val === 'before' ? t.before1850Btn : t.after1850Btn;
+    }
+    if (inputType === 'tv_kind') {
+      return val === 'show' ? `🎙️ ${t.tvShow}` : `📺 ${t.tvSeries}`;
+    }
+    if (inputType === 'christmas_kind') {
+      return val === 'carol' ? `🕯️ ${t.christmasCarol}` : `✨ ${t.christmasPop}`;
+    }
+    if (inputType === 'christmas_lang') {
+      return val === 'es' ? `🇪🇸 ${t.langSpanish}` : `🇬🇧 ${t.langEnglish}`;
+    }
     return val;
   };
 
@@ -373,6 +417,10 @@ export const GameView: React.FC<GameViewProps> = ({
         return t.gamePlaceholder;
       case 'lead_star':
         return t.leadStarPlaceholder;
+      case 'eurovision_country':
+        return t.euroCountryPlaceholder;
+      case 'composer':
+        return t.composerPlaceholder;
       default:
         return t.titlePlaceholder;
     }
@@ -384,7 +432,14 @@ export const GameView: React.FC<GameViewProps> = ({
       round?.category === 'before_2000' ||
       round?.category === 'media_format' ||
       round?.category === 'production_country' ||
-      round?.category === 'game_origin'
+      round?.category === 'game_origin' ||
+      round?.category === 'eurovision_winner' ||
+      round?.category === 'classical_century' ||
+      round?.category === 'composer_country' ||
+      round?.category === 'before_1850' ||
+      round?.category === 'tv_kind' ||
+      round?.category === 'christmas_kind' ||
+      round?.category === 'christmas_lang'
     ) {
       return formatChoiceLabel(catMeta?.inputType, raw);
     }
@@ -401,6 +456,7 @@ export const GameView: React.FC<GameViewProps> = ({
       case 'title':
         return song.title;
       case 'artist':
+      case 'composer':
         return song.artist;
       case 'work_title':
       case 'anime_title':
@@ -414,6 +470,31 @@ export const GameView: React.FC<GameViewProps> = ({
         return formatChoiceLabel('production_country', song.country ?? 'us');
       case 'game_origin':
         return formatChoiceLabel('game_origin', song.gameOrigin ?? 'pc_multi');
+      case 'eurovision_country':
+        return song.eurovisionCountry ?? '';
+      case 'eurovision_winner':
+        return formatChoiceLabel(
+          'eurovision_winner',
+          song.eurovisionWinner ? 'yes' : 'no'
+        );
+      case 'classical_century':
+        return formatChoiceLabel(
+          'classical_century',
+          song.classicalCentury ?? '19'
+        );
+      case 'composer_country':
+        return formatChoiceLabel(
+          'composer_country',
+          song.composerCountry ?? 'de_at'
+        );
+      case 'before_1850':
+        return `${song.year < 1850 ? t.before1850Btn : t.after1850Btn} (${song.year})`;
+      case 'tv_kind':
+        return formatChoiceLabel('tv_kind', song.tvKind ?? 'series');
+      case 'christmas_kind':
+        return formatChoiceLabel('christmas_kind', song.christmasKind ?? 'pop');
+      case 'christmas_lang':
+        return formatChoiceLabel('christmas_lang', song.christmasLang ?? 'en');
       case 'exact_year':
         return String(song.year);
       case 'year_pm2':
@@ -839,6 +920,223 @@ export const GameView: React.FC<GameViewProps> = ({
                         <span className="text-xs sm:text-sm font-extrabold leading-tight">
                           {opt.label}
                         </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'eurovision_winner' && (
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { id: 'yes', emoji: '🏆', label: t.euroWon },
+                    { id: 'no', emoji: '🎤', label: t.euroNotWon },
+                  ].map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex flex-col items-center justify-center rounded-2xl px-3 py-7 text-center transition active:scale-95 ${
+                          active
+                            ? 'bg-amber-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-2xl leading-none">{opt.emoji}</span>
+                        <span className="mt-2 text-base font-extrabold">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'classical_century' && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      { id: '17' as ClassicalCenturyCode, label: `${t.centuryPrefix} XVII`, sub: '1600 – 1699' },
+                      { id: '18' as ClassicalCenturyCode, label: `${t.centuryPrefix} XVIII`, sub: '1700 – 1799' },
+                      { id: '19' as ClassicalCenturyCode, label: `${t.centuryPrefix} XIX`, sub: '1800 – 1899' },
+                      { id: '20' as ClassicalCenturyCode, label: `${t.centuryPrefix} XX`, sub: '1900 – 1999' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex flex-col items-center justify-center rounded-2xl px-3 py-5 text-center transition active:scale-95 ${
+                          active
+                            ? 'on-color bg-violet-500 text-white shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-base font-extrabold">{opt.label}</span>
+                        <span className="mt-0.5 text-[11px] opacity-65">{opt.sub}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'composer_country' && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      { id: 'de_at' as ComposerCountryCode, emoji: '🇩🇪', label: t.composerDeAt },
+                      { id: 'it' as ComposerCountryCode, emoji: '🇮🇹', label: t.composerIt },
+                      { id: 'fr' as ComposerCountryCode, emoji: '🇫🇷', label: t.composerFr },
+                      { id: 'other' as ComposerCountryCode, emoji: '🌍', label: t.composerOther },
+                    ] as const
+                  ).map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-5 text-center transition active:scale-95 ${
+                          active
+                            ? 'bg-amber-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-xl leading-none">{opt.emoji}</span>
+                        <span className="text-xs sm:text-sm font-extrabold leading-tight">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'before_1850' && (
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { id: 'before', label: t.before1850Btn, sub: '≤ 1849' },
+                    { id: 'after', label: t.after1850Btn, sub: '≥ 1850' },
+                  ].map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex flex-col items-center justify-center rounded-2xl px-3 py-7 text-center transition active:scale-95 ${
+                          active
+                            ? 'on-color bg-emerald-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-base font-extrabold">{opt.label}</span>
+                        <span className="mt-1 text-xs opacity-65">{opt.sub}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'tv_kind' && (
+                <div className="grid grid-cols-2 gap-3">
+                  {(
+                    [
+                      { id: 'series' as TvKindCode, emoji: '📺', label: t.tvSeries },
+                      { id: 'show' as TvKindCode, emoji: '🎙️', label: t.tvShow },
+                    ] as const
+                  ).map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex flex-col items-center justify-center rounded-2xl px-3 py-7 text-center transition active:scale-95 ${
+                          active
+                            ? 'bg-cyan-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-2xl leading-none">{opt.emoji}</span>
+                        <span className="mt-2 text-base font-extrabold">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'christmas_kind' && (
+                <div className="grid grid-cols-2 gap-3">
+                  {(
+                    [
+                      { id: 'pop' as ChristmasKindCode, emoji: '✨', label: t.christmasPop },
+                      { id: 'carol' as ChristmasKindCode, emoji: '🕯️', label: t.christmasCarol },
+                    ] as const
+                  ).map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex flex-col items-center justify-center rounded-2xl px-3 py-7 text-center transition active:scale-95 ${
+                          active
+                            ? 'bg-cyan-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-2xl leading-none">{opt.emoji}</span>
+                        <span className="mt-2 text-base font-extrabold">{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {catMeta.inputType === 'christmas_lang' && (
+                <div className="grid grid-cols-2 gap-3">
+                  {(
+                    [
+                      { id: 'es' as ChristmasLangCode, emoji: '🇪🇸', label: t.langSpanish },
+                      { id: 'en' as ChristmasLangCode, emoji: '🇬🇧', label: t.langEnglish },
+                    ] as const
+                  ).map((opt) => {
+                    const active = choiceAnswer === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setChoiceAnswer(opt.id);
+                          handleSendAnswer(opt.id);
+                        }}
+                        className={`flex flex-col items-center justify-center rounded-2xl px-3 py-7 text-center transition active:scale-95 ${
+                          active
+                            ? 'bg-amber-500 text-slate-950 shadow-lg'
+                            : 'bg-white/[0.05] text-white/85 ring-1 ring-white/10'
+                        }`}
+                      >
+                        <span className="text-2xl leading-none">{opt.emoji}</span>
+                        <span className="mt-2 text-base font-extrabold">{opt.label}</span>
                       </button>
                     );
                   })}

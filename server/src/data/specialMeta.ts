@@ -1,9 +1,15 @@
 import type {
+  ChristmasKindCode,
+  ChristmasLangCode,
+  ClassicalCenturyCode,
+  ComposerCountryCode,
   CountryCode,
   GameOriginCode,
   MediaFormatCode,
+  TvKindCode,
 } from '@bingo-musical/shared';
 import type { SongEntry } from './songs.js';
+import { SPECIAL_NEW_META } from './specialNewMeta.js';
 
 export interface SpecialSongMeta {
   workTitle: string;
@@ -15,6 +21,16 @@ export interface SpecialSongMeta {
   leadAliases?: string[];
   gameOrigin?: GameOriginCode;
   acceptedGameOrigins?: GameOriginCode[];
+  eurovisionCountry?: string;
+  eurovisionCountryAliases?: string[];
+  eurovisionWinner?: boolean;
+  classicalCentury?: ClassicalCenturyCode;
+  acceptedCenturies?: ClassicalCenturyCode[];
+  composerCountry?: ComposerCountryCode;
+  acceptedComposerCountries?: ComposerCountryCode[];
+  tvKind?: TvKindCode;
+  christmasKind?: ChristmasKindCode;
+  christmasLang?: ChristmasLangCode;
 }
 
 /**
@@ -791,7 +807,7 @@ export const SPECIAL_SONG_META: Record<string, SpecialSongMeta> = {
   'm-ani-06': { workTitle: "JoJo's Bizarre Adventure", workAliases: ['JoJo', 'Jojos Bizarre Adventure', 'Jojos'] },
   'm-ani-07': { workTitle: 'Fullmetal Alchemist', workAliases: ['FMA'] },
   'm-ani-08': { workTitle: 'Bleach' },
-  'm-ani-09': { workTitle: 'Fire Force' },
+  'm-ani-09': { workTitle: 'Doraemon', workAliases: ['Doraemon el Gato Cosmico'], mediaFormat: 'series', country: 'other', tvKind: 'series' },
   'm-ani-10': { workTitle: "JoJo's Bizarre Adventure", workAliases: ['JoJo', 'Jojos Bizarre Adventure', 'Golden Wind'] },
 
   // ===== VIDEOJUEGOS =====
@@ -823,7 +839,7 @@ export const SPECIAL_SONG_META: Record<string, SpecialSongMeta> = {
   'vg-26': { workTitle: 'Red Dead Redemption 2', workAliases: ['Red Dead Redemption', 'RDR2'], gameOrigin: 'pc_multi' },
   'vg-27': { workTitle: 'Wii Sports', workAliases: ['Wii'], gameOrigin: 'nintendo' },
   'vg-28': { workTitle: 'Mortal Kombat', mediaFormat: 'movie', country: 'us', gameOrigin: 'pc_multi' },
-  'vg-29': { workTitle: 'Civilization IV', workAliases: ['Civilization 4', 'Civilization'], gameOrigin: 'pc_multi' },
+  'vg-29': { workTitle: 'Pokémon', workAliases: ['Pokemon', 'Pokemon Red', 'Pokemon Blue', 'Pokemon Rojo', 'Pokemon Azul'], gameOrigin: 'nintendo' },
   'vg-30': { workTitle: 'Sonic Adventure 2', workAliases: ['Sonic', 'Sonic Adventure'], gameOrigin: 'japan' },
   'vg-31': { workTitle: 'Cuphead', gameOrigin: 'pc_multi' },
   'vg-32': { workTitle: 'Dark Souls', gameOrigin: 'japan', acceptedGameOrigins: ['japan', 'pc_multi'] },
@@ -838,8 +854,9 @@ export const SPECIAL_SONG_META: Record<string, SpecialSongMeta> = {
   'm-vg-06': { workTitle: 'Red Dead Redemption 2', workAliases: ['Red Dead Redemption', 'RDR2'], gameOrigin: 'pc_multi' },
   'm-vg-07': { workTitle: 'Persona 5', workAliases: ['Persona'], gameOrigin: 'japan', acceptedGameOrigins: ['japan', 'playstation'] },
   'm-vg-08': { workTitle: 'DOOM Eternal', workAliases: ['Doom'], gameOrigin: 'pc_multi' },
-  'm-vg-09': { workTitle: 'Persona 5', workAliases: ['Persona'], gameOrigin: 'japan', acceptedGameOrigins: ['japan', 'playstation'] },
+  'm-vg-09': { workTitle: 'Pac-Man', workAliases: ['Pac Man', 'Comecocos'], gameOrigin: 'japan' },
   'm-vg-10': { workTitle: 'Final Fantasy VII', workAliases: ['Final Fantasy 7', 'Final Fantasy', 'FF7', 'FFVII'], gameOrigin: 'japan', acceptedGameOrigins: ['japan', 'playstation'] },
+  ...SPECIAL_NEW_META,
 };
 
 export function getSpecialMeta(song: SongEntry): SpecialSongMeta {

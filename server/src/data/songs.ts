@@ -4,6 +4,9 @@ import { MORE_SONGS } from './moreSongs.js';
 import { SOUNDTRACKS_SONGS } from './soundtracksSongs.js';
 import { POP_SONGS } from './popSongs.js';
 import { EXPANSION_200_SONGS } from './expansion200Songs.js';
+import { STANDARD_NEW_PACKS_A } from './standardNewPacksA.js';
+import { STANDARD_NEW_PACKS_B } from './standardNewPacksB.js';
+import { SPECIAL_NEW_PACKS_SONGS } from './specialNewPacksSongs.js';
 
 export interface SongEntry {
   id: string;
@@ -1473,12 +1476,13 @@ const BASE_SONGS: SongEntry[] = [
   },
   {
     id: 'vg-29',
-    title: 'Baba Yetu',
-    artist: 'Christopher Tin',
-    year: 2005,
+    title: 'Opening Theme (Pokémon Red & Blue)',
+    artist: 'Junichi Masuda',
+    year: 1996,
     packs: ['videogames'],
-    searchQuery: 'Christopher Tin Baba Yetu',
-    titleAliases: ['Civilization IV', 'Civilization 4'],
+    searchQuery: 'Pokemon Red Blue Opening Theme Game Boy',
+    titleAliases: ['Pokemon', 'Pokémon', 'Pokemon Red', 'Pokemon Blue', 'Pokemon Rojo', 'Pokemon Azul'],
+    artistAliases: ['Game Freak', 'Nintendo'],
   },
   {
     id: 'vg-30',
@@ -1896,11 +1900,103 @@ function enrichBaseSong(song: SongEntry): SongEntry {
   return { ...song, packs: Array.from(packSet) };
 }
 
+// Curated existing IDs that naturally belong to our new packs
+const URBANO_EXISTING_IDS = new Set([
+  'esp-26', 'esp-30', 'esp-31', 'esp-32', 'esp-33', 'esp-34', 'esp-35', 'esp-37',
+  'fie-14', 'fie-17', 'fie-18', 'fie-19', 'fie-20', 'fie-21', 'fie-22', 'fie-28',
+  'fie-30', 'fie-31', 'fie-32', 'fie-33', 'm-esp-19', 'm-esp-22', 'm-esp-23',
+  'm-esp-24', 'm-fie-04', 'm-fie-05', 'm-fie-06', 'm-fie-07',
+  'x-esp-62', 'x-esp-75', 'x-esp-76', 'x-esp-77', 'x-esp-80', 'x-esp-81', 'x-esp-82',
+]);
+
+const DANCE_EXISTING_IDS = new Set([
+  'intl-03', 'intl-04', 'intl-05', 'intl-06', 'intl-21', 'intl-22', 'intl-23',
+  'intl-24', 'intl-33', 'intl-37', 'intl-38', 'intl-42', 'intl-45', 'intl-49',
+  'intl-55', 'fie-23', 'fie-24', 'fie-25', 'fie-34', 'ret-12', 'ret-13', 'ret-14',
+  'ret-15', 'ret-16', 'm-intl-13', 'm-intl-24', 'm-intl-27', 'm-intl-28',
+  'm-intl-32', 'm-intl-33', 'm-intl-34', 'm-intl-36', 'm-fie-01', 'm-fie-08',
+  'm-fie-09', 'm-fie-10', 'm-fie-11', 'x-intl-01', 'x-intl-07', 'x-intl-14',
+  'x-esp-69',
+]);
+
+const INDIE_ES_EXISTING_IDS = new Set([
+  'esp-36', 'm-esp-13', 'm-esp-14', 'm-esp-15', 'm-esp-18', 'm-esp-19', 'm-esp-21',
+  'x-esp-29', 'x-esp-60', 'x-esp-61', 'x-esp-66', 'x-esp-67', 'x-esp-68',
+  'x-esp-69', 'x-esp-73', 'x-esp-74',
+]);
+
+const BALLADS_EXISTING_IDS = new Set([
+  'intl-02', 'intl-20', 'intl-32', 'intl-54', 'esp-01', 'esp-02', 'esp-03', 'esp-06',
+  'esp-14', 'esp-18', 'esp-19', 'esp-29', 'esp-39', 'esp-41', 'rock-02', 'rock-04',
+  'rock-06', 'rock-15', 'rock-20', 'rock-22', 'mov-06', 'mov-08', 'mov-12',
+  'ret-02', 'ret-04', 'ret-18', 'ret-23', 'm-intl-06', 'm-intl-11', 'm-intl-22',
+  'm-intl-25', 'm-intl-31', 'm-intl-38', 'm-esp-01', 'm-esp-02', 'm-esp-03',
+  'm-esp-07', 'm-esp-09', 'm-esp-11', 'm-esp-20', 'm-esp-27', 'm-esp-28',
+  'm-esp-30', 'm-esp-37', 'm-rck-07', 'm-rck-08', 'm-rck-14', 'm-rck-22',
+  'x-intl-12', 'x-intl-16', 'x-esp-01', 'x-esp-04', 'x-esp-05', 'x-esp-10',
+  'x-esp-11', 'x-esp-16', 'x-esp-18', 'x-esp-28', 'x-esp-29', 'x-esp-32',
+  'x-esp-33', 'x-esp-58', 'x-esp-59', 'x-esp-71',
+]);
+
+const EUROVISION_EXISTING_IDS = new Set([
+  'm-intl-27', 'm-intl-28', 'x-esp-01',
+]);
+
+const TV_SPAIN_EXISTING_IDS = new Set([
+  'esp-28', 'mov-11', 'mov-18', 'mov-23', 'mov-32', 'mov-33',
+  'm-mov-09', 'm-mov-10', 'm-mov-11', 'ani-15', 'ani-02', 'm-ani-01',
+]);
+
 function tagExistingPacks(song: SongEntry): SongEntry {
   const packSet = new Set<PackId>(song.packs);
-  if (SOUNDTRACK_EXISTING_IDS.has(song.id)) {
-    packSet.add('soundtracks');
+  const isNicheSpecial =
+    packSet.has('videogames') ||
+    packSet.has('anime') ||
+    packSet.has('classical') ||
+    packSet.has('christmas') ||
+    packSet.has('tv_spain');
+
+  if (SOUNDTRACK_EXISTING_IDS.has(song.id)) packSet.add('soundtracks');
+  if (URBANO_EXISTING_IDS.has(song.id)) packSet.add('urbano');
+  if (DANCE_EXISTING_IDS.has(song.id)) packSet.add('dance');
+  if (INDIE_ES_EXISTING_IDS.has(song.id)) packSet.add('indie_es');
+  if (BALLADS_EXISTING_IDS.has(song.id)) packSet.add('ballads');
+  if (EUROVISION_EXISTING_IDS.has(song.id)) packSet.add('eurovision');
+  if (TV_SPAIN_EXISTING_IDS.has(song.id)) packSet.add('tv_spain');
+
+  // Auto-populate Puro 2000s & 2010s from standard catalog tracks (2000-2019)
+  if (
+    song.year >= 2000 &&
+    song.year <= 2019 &&
+    !isNicheSpecial &&
+    !packSet.has('soundtracks') &&
+    !packSet.has('disney') &&
+    !packSet.has('eurovision') &&
+    (packSet.has('international') ||
+      packSet.has('spanish') ||
+      packSet.has('pop') ||
+      packSet.has('rock') ||
+      packSet.has('fiesta'))
+  ) {
+    packSet.add('retro2000s');
   }
+
+  // Auto-populate Clásicos 60s & 70s from standard catalog tracks (1955-1979)
+  if (
+    song.year >= 1955 &&
+    song.year <= 1979 &&
+    !isNicheSpecial &&
+    !packSet.has('soundtracks') &&
+    !packSet.has('disney') &&
+    (packSet.has('international') ||
+      packSet.has('spanish') ||
+      packSet.has('pop') ||
+      packSet.has('rock') ||
+      packSet.has('fiesta'))
+  ) {
+    packSet.add('classics60s70s');
+  }
+
   // Curated pop anthems already in international (excluding pure rock/metal/soundtracks)
   if (
     packSet.has('international') &&
@@ -1918,9 +2014,12 @@ export const SONGS: SongEntry[] = [
   ...BASE_SONGS.map((s) => tagExistingPacks(enrichBaseSong(s))),
   ...EXTRA_SONGS.map(tagExistingPacks),
   ...MORE_SONGS.map(tagExistingPacks),
-  ...SOUNDTRACKS_SONGS,
-  ...POP_SONGS,
-  ...EXPANSION_200_SONGS,
+  ...SOUNDTRACKS_SONGS.map(tagExistingPacks),
+  ...POP_SONGS.map(tagExistingPacks),
+  ...EXPANSION_200_SONGS.map(tagExistingPacks),
+  ...STANDARD_NEW_PACKS_A.map(tagExistingPacks),
+  ...STANDARD_NEW_PACKS_B.map(tagExistingPacks),
+  ...SPECIAL_NEW_PACKS_SONGS.map(tagExistingPacks),
 ];
 
 export const SONG_BY_ID = new Map<string, SongEntry>(

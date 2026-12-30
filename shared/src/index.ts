@@ -13,17 +13,32 @@ export type PackId =
   | 'rock'
   | 'fiesta'
   | 'retro80s90s'
+  | 'retro2000s'
+  | 'urbano'
+  | 'dance'
+  | 'indie_es'
+  | 'classics60s70s'
+  | 'ballads'
   | 'disney'
   | 'anime'
   | 'videogames'
   | 'movies'
-  | 'soundtracks';
+  | 'soundtracks'
+  | 'eurovision'
+  | 'classical'
+  | 'tv_spain'
+  | 'christmas';
 
 export type PackKind = 'standard' | 'special';
 
 export type MediaFormatCode = 'movie' | 'series';
 export type CountryCode = 'us' | 'uk' | 'eu' | 'other';
 export type GameOriginCode = 'nintendo' | 'playstation' | 'japan' | 'pc_multi';
+export type ClassicalCenturyCode = '17' | '18' | '19' | '20';
+export type ComposerCountryCode = 'de_at' | 'it' | 'fr' | 'other';
+export type TvKindCode = 'series' | 'show';
+export type ChristmasKindCode = 'pop' | 'carol';
+export type ChristmasLangCode = 'es' | 'en';
 
 export type CategoryId =
   | 'title'
@@ -40,7 +55,16 @@ export type CategoryId =
   | 'lead_star'
   | 'media_format'
   | 'production_country'
-  | 'game_origin';
+  | 'game_origin'
+  | 'eurovision_country'
+  | 'eurovision_winner'
+  | 'composer'
+  | 'classical_century'
+  | 'composer_country'
+  | 'before_1850'
+  | 'tv_kind'
+  | 'christmas_kind'
+  | 'christmas_lang';
 
 export type CategoryInputType =
   | 'text'
@@ -49,7 +73,14 @@ export type CategoryInputType =
   | 'before_2000'
   | 'media_format'
   | 'production_country'
-  | 'game_origin';
+  | 'game_origin'
+  | 'eurovision_winner'
+  | 'classical_century'
+  | 'composer_country'
+  | 'before_1850'
+  | 'tv_kind'
+  | 'christmas_kind'
+  | 'christmas_lang';
 
 export interface CategoryMeta {
   id: CategoryId;
@@ -277,6 +308,132 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
     glowColor: 'rgba(6, 182, 212, 0.55)',
     inputType: 'game_origin',
   },
+  eurovision_country: {
+    id: 'eurovision_country',
+    label: 'País',
+    shortLabel: 'PAÍS',
+    prompt: '¿Qué país representó esta canción?',
+    hint: 'Escribe el país (ej. Suecia, España, Italia…)',
+    colorHex: '#06b6d4',
+    colorName: 'Cian',
+    bgClass: 'bg-cyan-500',
+    borderClass: 'border-cyan-400',
+    textClass: 'text-cyan-300',
+    glowColor: 'rgba(6, 182, 212, 0.55)',
+    inputType: 'text',
+  },
+  eurovision_winner: {
+    id: 'eurovision_winner',
+    label: '¿Ganó?',
+    shortLabel: '¿GANÓ?',
+    prompt: '¿Ganó Eurovisión esta canción?',
+    hint: 'Elige si quedó 1.ª en su año o no',
+    colorHex: '#f59e0b',
+    colorName: 'Ámbar',
+    bgClass: 'bg-amber-500',
+    borderClass: 'border-amber-400',
+    textClass: 'text-amber-300',
+    glowColor: 'rgba(245, 158, 11, 0.55)',
+    inputType: 'eurovision_winner',
+  },
+  composer: {
+    id: 'composer',
+    label: 'Compositor',
+    shortLabel: 'AUTOR',
+    prompt: '¿Quién compuso esta obra?',
+    hint: 'Basta con el apellido (ej. Mozart, Beethoven, Vivaldi)',
+    colorHex: '#06b6d4',
+    colorName: 'Cian',
+    bgClass: 'bg-cyan-500',
+    borderClass: 'border-cyan-400',
+    textClass: 'text-cyan-300',
+    glowColor: 'rgba(6, 182, 212, 0.55)',
+    inputType: 'text',
+  },
+  classical_century: {
+    id: 'classical_century',
+    label: 'Siglo',
+    shortLabel: 'SIGLO',
+    prompt: '¿En qué siglo se compuso esta obra?',
+    hint: 'Elige entre los siglos XVII, XVIII, XIX o XX',
+    colorHex: '#8b5cf6',
+    colorName: 'Violeta',
+    bgClass: 'bg-violet-500',
+    borderClass: 'border-violet-400',
+    textClass: 'text-violet-300',
+    glowColor: 'rgba(139, 92, 246, 0.55)',
+    inputType: 'classical_century',
+  },
+  composer_country: {
+    id: 'composer_country',
+    label: 'Origen',
+    shortLabel: 'ORIGEN',
+    prompt: '¿De dónde era el compositor?',
+    hint: 'Alemania/Austria, Italia, Francia o Rusia/Otros',
+    colorHex: '#f59e0b',
+    colorName: 'Ámbar',
+    bgClass: 'bg-amber-500',
+    borderClass: 'border-amber-400',
+    textClass: 'text-amber-300',
+    glowColor: 'rgba(245, 158, 11, 0.55)',
+    inputType: 'composer_country',
+  },
+  before_1850: {
+    id: 'before_1850',
+    label: '¿Antes 1850?',
+    shortLabel: '<1850?',
+    prompt: '¿Se compuso antes de 1850 o a partir de 1850?',
+    hint: 'Antes de 1850 = 1849 o anterior',
+    colorHex: '#10b981',
+    colorName: 'Verde',
+    bgClass: 'bg-emerald-500',
+    borderClass: 'border-emerald-400',
+    textClass: 'text-emerald-300',
+    glowColor: 'rgba(16, 185, 129, 0.55)',
+    inputType: 'before_1850',
+  },
+  tv_kind: {
+    id: 'tv_kind',
+    label: '¿Serie o Show?',
+    shortLabel: 'SERIE/TV',
+    prompt: '¿Es sintonía de una serie o de un programa/concurso?',
+    hint: 'Elige entre serie de ficción o programa de TV',
+    colorHex: '#06b6d4',
+    colorName: 'Cian',
+    bgClass: 'bg-cyan-500',
+    borderClass: 'border-cyan-400',
+    textClass: 'text-cyan-300',
+    glowColor: 'rgba(6, 182, 212, 0.55)',
+    inputType: 'tv_kind',
+  },
+  christmas_kind: {
+    id: 'christmas_kind',
+    label: 'Estilo',
+    shortLabel: 'ESTILO',
+    prompt: '¿Es un hit pop navideño o un villancico tradicional?',
+    hint: 'Pop moderno frente a villancico clásico',
+    colorHex: '#06b6d4',
+    colorName: 'Cian',
+    bgClass: 'bg-cyan-500',
+    borderClass: 'border-cyan-400',
+    textClass: 'text-cyan-300',
+    glowColor: 'rgba(6, 182, 212, 0.55)',
+    inputType: 'christmas_kind',
+  },
+  christmas_lang: {
+    id: 'christmas_lang',
+    label: 'Idioma',
+    shortLabel: 'IDIOMA',
+    prompt: '¿Está cantada en español o en inglés?',
+    hint: 'Idioma principal de la canción',
+    colorHex: '#f59e0b',
+    colorName: 'Ámbar',
+    bgClass: 'bg-amber-500',
+    borderClass: 'border-amber-400',
+    textClass: 'text-amber-300',
+    glowColor: 'rgba(245, 158, 11, 0.55)',
+    inputType: 'christmas_lang',
+  },
 };
 
 export const MODE_CATEGORIES: Record<DifficultyMode, CategoryId[]> = {
@@ -284,24 +441,39 @@ export const MODE_CATEGORIES: Record<DifficultyMode, CategoryId[]> = {
   easy: ['artist', 'before_2000', 'year_pm4', 'year_pm2', 'decade'],
 };
 
-export const SPECIAL_PACK_IDS: PackId[] = [
+export type SpecialPackId =
+  | 'disney'
+  | 'anime'
+  | 'videogames'
+  | 'movies'
+  | 'soundtracks'
+  | 'eurovision'
+  | 'classical'
+  | 'tv_spain'
+  | 'christmas';
+
+export const SPECIAL_PACK_IDS: SpecialPackId[] = [
   'disney',
   'anime',
   'videogames',
   'movies',
   'soundtracks',
+  'eurovision',
+  'classical',
+  'tv_spain',
+  'christmas',
 ];
 
-export function isSpecialPack(packId: PackId): boolean {
-  return SPECIAL_PACK_IDS.includes(packId);
+export function isSpecialPack(packId: PackId): packId is SpecialPackId {
+  return (SPECIAL_PACK_IDS as PackId[]).includes(packId);
 }
 
-export function getActiveSpecialPack(packs: PackId[]): PackId | null {
-  return packs.find((p) => isSpecialPack(p)) ?? null;
+export function getActiveSpecialPack(packs: PackId[]): SpecialPackId | null {
+  return (packs.find((p) => isSpecialPack(p)) as SpecialPackId | undefined) ?? null;
 }
 
 export const SPECIAL_MODE_CATEGORIES: Record<
-  'disney' | 'anime' | 'videogames' | 'movies' | 'soundtracks',
+  SpecialPackId,
   Record<DifficultyMode, CategoryId[]>
 > = {
   disney: {
@@ -324,6 +496,22 @@ export const SPECIAL_MODE_CATEGORIES: Record<
     expert: ['work_title', 'lead_star', 'production_country', 'year_pm3', 'decade'],
     easy: ['work_title', 'before_2000', 'year_pm4', 'year_pm2', 'decade'],
   },
+  eurovision: {
+    expert: ['title', 'eurovision_country', 'eurovision_winner', 'year_pm3', 'decade'],
+    easy: ['eurovision_country', 'eurovision_winner', 'before_2000', 'year_pm4', 'decade'],
+  },
+  classical: {
+    expert: ['composer', 'title', 'classical_century', 'composer_country', 'before_1850'],
+    easy: ['composer', 'classical_century', 'composer_country', 'before_1850', 'title'],
+  },
+  tv_spain: {
+    expert: ['work_title', 'tv_kind', 'before_2000', 'year_pm3', 'decade'],
+    easy: ['work_title', 'tv_kind', 'before_2000', 'year_pm4', 'decade'],
+  },
+  christmas: {
+    expert: ['title', 'christmas_kind', 'christmas_lang', 'before_2000', 'decade'],
+    easy: ['title', 'christmas_kind', 'christmas_lang', 'before_2000', 'year_pm4'],
+  },
 };
 
 export function getCategoriesForRoom(
@@ -331,13 +519,7 @@ export function getCategoriesForRoom(
   packs: PackId[]
 ): CategoryId[] {
   const special = getActiveSpecialPack(packs);
-  if (
-    special === 'disney' ||
-    special === 'anime' ||
-    special === 'videogames' ||
-    special === 'movies' ||
-    special === 'soundtracks'
-  ) {
+  if (special) {
     return SPECIAL_MODE_CATEGORIES[special][difficulty];
   }
   return MODE_CATEGORIES[difficulty];
@@ -388,10 +570,52 @@ export const MUSIC_PACKS: PackMeta[] = [
     kind: 'standard',
   },
   {
+    id: 'retro2000s',
+    name: 'Puro 2000s & 2010s',
+    emoji: '💿',
+    description: 'Los grandes éxitos de los 2000 y 2010',
+    kind: 'standard',
+  },
+  {
     id: 'rock',
     name: 'Rock & Himnos',
     emoji: '🎸',
     description: 'Clásicos inmortales del rock y guitarras míticas',
+    kind: 'standard',
+  },
+  {
+    id: 'urbano',
+    name: 'Urbano & Reggaetón',
+    emoji: '🔥',
+    description: 'Clásicos del perreo y éxitos urbanos latinos',
+    kind: 'standard',
+  },
+  {
+    id: 'dance',
+    name: 'Dance & Electrónica',
+    emoji: '🎧',
+    description: 'Himnos de pista, EDM y electrónica mítica',
+    kind: 'standard',
+  },
+  {
+    id: 'indie_es',
+    name: 'Indie Español',
+    emoji: '🌿',
+    description: 'Los mayores himnos del indie en España',
+    kind: 'standard',
+  },
+  {
+    id: 'classics60s70s',
+    name: 'Clásicos 60s & 70s',
+    emoji: '🎷',
+    description: 'Joyas eternas de los años 60 y 70',
+    kind: 'standard',
+  },
+  {
+    id: 'ballads',
+    name: 'Baladas & Himnos',
+    emoji: '💘',
+    description: 'Temazos épicos para cantar a pleno pulmón',
     kind: 'standard',
   },
   {
@@ -427,6 +651,34 @@ export const MUSIC_PACKS: PackMeta[] = [
     name: 'Bandas Sonoras',
     emoji: '🎼',
     description: 'Bandas sonoras épicas e inolvidables de películas',
+    kind: 'special',
+  },
+  {
+    id: 'eurovision',
+    name: 'Eurovisión',
+    emoji: '🇪🇺',
+    description: 'Los mayores temazos de la historia de Eurovisión',
+    kind: 'special',
+  },
+  {
+    id: 'classical',
+    name: 'Música Clásica',
+    emoji: '🎻',
+    description: 'Las obras maestras más reconocibles de la clásica',
+    kind: 'special',
+  },
+  {
+    id: 'tv_spain',
+    name: 'Sintonías de TV',
+    emoji: '📺',
+    description: 'Cabeceras míticas de series y programas de televisión',
+    kind: 'special',
+  },
+  {
+    id: 'christmas',
+    name: 'Navidad & Villancicos',
+    emoji: '🎄',
+    description: 'Hits navideños y villancicos de toda la vida',
     kind: 'special',
   },
 ];
@@ -524,6 +776,13 @@ export interface RevealedSong {
   mediaFormat?: MediaFormatCode;
   country?: CountryCode;
   gameOrigin?: GameOriginCode;
+  eurovisionCountry?: string;
+  eurovisionWinner?: boolean;
+  classicalCentury?: ClassicalCenturyCode;
+  composerCountry?: ComposerCountryCode;
+  tvKind?: TvKindCode;
+  christmasKind?: ChristmasKindCode;
+  christmasLang?: ChristmasLangCode;
 }
 
 export interface RoundPublicState {

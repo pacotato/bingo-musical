@@ -413,6 +413,13 @@ export class RoomManager {
                     mediaFormat: specialMeta.mediaFormat,
                     country: specialMeta.country,
                     gameOrigin: specialMeta.gameOrigin,
+                    eurovisionCountry: specialMeta.eurovisionCountry,
+                    eurovisionWinner: specialMeta.eurovisionWinner,
+                    classicalCentury: specialMeta.classicalCentury,
+                    composerCountry: specialMeta.composerCountry,
+                    tvKind: specialMeta.tvKind,
+                    christmasKind: specialMeta.christmasKind,
+                    christmasLang: specialMeta.christmasLang,
                   }
                 : {}),
             }

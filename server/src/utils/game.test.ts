@@ -310,4 +310,54 @@ test('special pack categories evaluate work titles, lead stars, format, country 
 
   const dragonBall = SONG_BY_ID.get('ani-02')!;
   assert.equal(evaluateAnswer('anime_title', 'Bola de Dragon Z', dragonBall), true);
+
+  // Verify the 4 new special packs (eurovision, classical, tv_spain, christmas)
+  for (const pack of ['eurovision', 'classical', 'tv_spain', 'christmas'] as const) {
+    const list = SONGS.filter((s) => s.packs.includes(pack));
+    assert.ok(list.length >= 40, `Pack ${pack} should have >= 40 iconic songs`);
+    assert.equal(getCategoriesForRoom('expert', [pack]).length, 5);
+    assert.equal(getCategoriesForRoom('easy', [pack]).length, 5);
+    assert.equal(getCategoriesForRoom('expert', [pack]).includes('artist'), false);
+    for (const song of list) {
+      const meta = SPECIAL_SONG_META[song.id];
+      assert.ok(meta, `Missing specialMeta for ${pack} song ${song.id} (${song.title})`);
+      if (pack === 'eurovision') assert.ok(meta.eurovisionCountry, `Missing eurovisionCountry for ${song.id}`);
+      if (pack === 'classical') assert.ok(meta.classicalCentury && meta.composerCountry, `Missing classical meta for ${song.id}`);
+      if (pack === 'christmas') assert.ok(meta.christmasKind && meta.christmasLang, `Missing christmas meta for ${song.id}`);
+    }
+  }
+
+  // Verify all 12 standard packs have >= 100 songs and zero catalog duplicates
+  const seenPairs = new Set<string>();
+  for (const s of SONGS) {
+    const key = `${s.title}|${s.artist}`.toLowerCase().replace(/[^a-z0-9|]/g, '');
+    assert.equal(seenPairs.has(key), false, `Duplicate song in catalog: ${s.id} (${s.title} - ${s.artist})`);
+    seenPairs.add(key);
+  }
+  for (const pack of [
+    'international', 'spanish', 'pop', 'fiesta', 'retro80s90s', 'retro2000s',
+    'rock', 'urbano', 'dance', 'indie_es', 'classics60s70s', 'ballads',
+  ] as const) {
+    const count = SONGS.filter((s) => s.packs.includes(pack)).length;
+    assert.ok(count >= 100, `Standard pack ${pack} should have >= 100 songs, got ${count}`);
+  }
+
+  const waterloo = SONG_BY_ID.get('eur-01')!;
+  assert.equal(evaluateAnswer('eurovision_country', 'Suecia', waterloo), true);
+  assert.equal(evaluateAnswer('eurovision_country', 'Sweden', waterloo), true);
+  assert.equal(evaluateAnswer('eurovision_winner', 'yes', waterloo), true);
+
+  const fifth = SONG_BY_ID.get('cla-01')!;
+  assert.equal(evaluateAnswer('composer', 'Beethoven', fifth), true);
+  assert.equal(evaluateAnswer('classical_century', '19', fifth), true);
+  assert.equal(evaluateAnswer('composer_country', 'de_at', fifth), true);
+  assert.equal(evaluateAnswer('before_1850', 'before', fifth), true);
+
+  const grandPrix = SONG_BY_ID.get('tv-07')!;
+  assert.equal(evaluateAnswer('work_title', 'Grand Prix', grandPrix), true);
+  assert.equal(evaluateAnswer('tv_kind', 'show', grandPrix), true);
+
+  const mariah = SONG_BY_ID.get('xms-01')!;
+  assert.equal(evaluateAnswer('christmas_kind', 'pop', mariah), true);
+  assert.equal(evaluateAnswer('christmas_lang', 'en', mariah), true);
 });

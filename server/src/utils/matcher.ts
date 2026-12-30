@@ -331,5 +331,91 @@ export function evaluateAnswer(
       const norm = trimmed.toLowerCase();
       return accepted.includes(norm as 'nintendo' | 'playstation' | 'japan' | 'pc_multi');
     }
+
+    case 'eurovision_country': {
+      const meta = getSpecialMeta(song);
+      const candidates = [
+        ...(meta.eurovisionCountry ? [meta.eurovisionCountry] : []),
+        ...(meta.eurovisionCountryAliases ?? []),
+      ];
+      if (candidates.length === 0) return false;
+      return isFuzzyTextMatch(trimmed, candidates);
+    }
+
+    case 'eurovision_winner': {
+      const meta = getSpecialMeta(song);
+      const won = Boolean(meta.eurovisionWinner);
+      const norm = trimmed.toLowerCase();
+      if (norm === 'yes' || norm === 'si' || norm === 'sí' || norm === 'winner' || norm === 'gano' || norm === 'ganó') {
+        return won;
+      }
+      if (norm === 'no' || norm === 'non_winner') {
+        return !won;
+      }
+      return false;
+    }
+
+    case 'composer': {
+      const candidates = [song.artist, ...(song.artistAliases ?? [])];
+      if (isFuzzyTextMatch(trimmed, candidates)) return true;
+      const surnames = extractDistinctiveSurnames(candidates);
+      if (surnames.length > 0 && isFuzzyTextMatch(trimmed, surnames)) {
+        return true;
+      }
+      return false;
+    }
+
+    case 'classical_century': {
+      const meta = getSpecialMeta(song);
+      const accepted = meta.acceptedCenturies ?? [meta.classicalCentury ?? '19'];
+      const norm = trimmed.toLowerCase();
+      return accepted.includes(norm as '17' | '18' | '19' | '20');
+    }
+
+    case 'composer_country': {
+      const meta = getSpecialMeta(song);
+      const accepted = meta.acceptedComposerCountries ?? [meta.composerCountry ?? 'de_at'];
+      const norm = trimmed.toLowerCase();
+      return accepted.includes(norm as 'de_at' | 'it' | 'fr' | 'other');
+    }
+
+    case 'before_1850': {
+      const norm = trimmed.toLowerCase();
+      const isBefore = song.year < 1850;
+      if (norm === 'before' || norm === 'antes' || norm === '<1850') {
+        return isBefore;
+      }
+      if (norm === 'after' || norm === 'despues' || norm === 'después' || norm === '>=1850') {
+        return !isBefore;
+      }
+      return false;
+    }
+
+    case 'tv_kind': {
+      const meta = getSpecialMeta(song);
+      const expected = meta.tvKind ?? 'series';
+      const norm = trimmed.toLowerCase();
+      if (norm === 'series' || norm === 'serie') return expected === 'series';
+      if (norm === 'show' || norm === 'programa' || norm === 'concurso') return expected === 'show';
+      return false;
+    }
+
+    case 'christmas_kind': {
+      const meta = getSpecialMeta(song);
+      const expected = meta.christmasKind ?? 'pop';
+      const norm = trimmed.toLowerCase();
+      if (norm === 'pop' || norm === 'moderno') return expected === 'pop';
+      if (norm === 'carol' || norm === 'villancico' || norm === 'clasico') return expected === 'carol';
+      return false;
+    }
+
+    case 'christmas_lang': {
+      const meta = getSpecialMeta(song);
+      const expected = meta.christmasLang ?? 'en';
+      const norm = trimmed.toLowerCase();
+      if (norm === 'es' || norm === 'espanol' || norm === 'español') return expected === 'es';
+      if (norm === 'en' || norm === 'ingles' || norm === 'inglés' || norm === 'english') return expected === 'en';
+      return false;
+    }
   }
 }
