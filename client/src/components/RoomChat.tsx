@@ -127,6 +127,19 @@ export const RoomChat: React.FC<RoomChatProps> = ({
         ) : (
           messages.map((msg) => {
             const isMine = msg.playerId === myPlayerId;
+            if (msg.isBot) {
+              return (
+                <p
+                  key={msg.id}
+                  className="break-words rounded-xl bg-amber-500/10 px-2.5 py-1.5 text-amber-200/95 ring-1 ring-amber-400/20"
+                >
+                  <span className="font-bold text-amber-300">
+                    {msg.playerName}:
+                  </span>{' '}
+                  <span>{msg.text}</span>
+                </p>
+              );
+            }
             return (
               <p key={msg.id} className="break-words text-white/85">
                 <span

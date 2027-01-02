@@ -21,6 +21,7 @@ import {
   type RoomPublicState,
   type RoomReactionEvent,
   type RoomSettings,
+  type RoundHistoryEntry,
   type RoundPublicState,
   type WinMode,
   type WinningLine,
@@ -37,6 +38,7 @@ import {
   checkCardWin,
   generateBalancedBingoCard,
   getCardProgress,
+  getOneAwayCategory,
   hasUnmarkedCategoryCell,
   isOneAwayFromBingo,
 } from '../utils/bingo.js';
@@ -74,6 +76,7 @@ interface InternalAnswer {
 interface InternalRound {
   roundNumber: number;
   category: CategoryId;
+  forcedByHost: boolean;
   song: SongEntry;
   artworkUrl: string | null;
   audioReady: boolean;
@@ -82,6 +85,7 @@ interface InternalRound {
   playStartedAt: number | null;
   playEndsAt: number | null;
   markEndsAt: number | null;
+  autoNextEndsAt: number | null;
   answers: Map<string, InternalAnswer>;
   markedPlayers: Set<string>;
 }
@@ -97,6 +101,8 @@ interface InternalRoom {
   deck: SongEntry[];
   recentCategories: CategoryId[];
   currentRound: InternalRound | null;
+  roundHistory: RoundHistoryEntry[];
+  forcedNextCategory: CategoryId | null;
   winnerIds: string[];
   awards: EndGameAward[];
   chatMessages: ChatMessage[];
@@ -107,6 +113,7 @@ interface InternalRoom {
   spinTimer: NodeJS.Timeout | null;
   playTimer: NodeJS.Timeout | null;
   markTimer: NodeJS.Timeout | null;
+  autoNextTimer: NodeJS.Timeout | null;
   hostDisconnectTimer: NodeJS.Timeout | null;
 }
 
@@ -115,6 +122,7 @@ const DEFAULT_SETTINGS: RoomSettings = {
   packs: ['international', 'spanish'],
   audioMode: 'all',
   chatEnabled: true,
+  autoNextRound: false,
   roundDurationSec: 35,
   winMode: 'one_line',
   eraFilter: 'all',
@@ -166,6 +174,7 @@ export function isChatSpoiler(
 
 const SPIN_DURATION_MS = 8000; // 4.8s roulette spin + 3.2s bold category reveal
 const MARK_DURATION_MS = 20000; // 20s window to pick a bingo cell after reveal
+const AUTO_NEXT_DELAY_MS = 3000; // 3s countdown when autoNextRound is enabled
 const HOST_DISCONNECT_GRACE_MS = 4000; // 4s grace for quick refresh before auto-transferring host
 const MAX_CHAT_HISTORY = 100;
 const MAX_CHAT_LENGTH = 200;
@@ -236,6 +245,10 @@ export class RoomManager {
       clearTimeout(room.markTimer);
       room.markTimer = null;
     }
+    if (room.autoNextTimer) {
+      clearTimeout(room.autoNextTimer);
+      room.autoNextTimer = null;
+    }
     if (room.hostDisconnectTimer) {
       clearTimeout(room.hostDisconnectTimer);
       room.hostDisconnectTimer = null;
@@ -290,6 +303,7 @@ export class RoomManager {
       typeof partial?.chatEnabled === 'boolean'
         ? partial.chatEnabled
         : audioMode !== 'host_only';
+    const autoNextRound = Boolean(partial?.autoNextRound);
     const duration = Number(partial?.roundDurationSec);
     const roundDurationSec =
       Number.isFinite(duration) && duration >= 15 && duration <= 60
@@ -309,6 +323,7 @@ export class RoomManager {
       packs: packs.length > 0 ? packs : ['international'],
       audioMode,
       chatEnabled,
+      autoNextRound,
       roundDurationSec,
       winMode,
       eraFilter,
@@ -339,6 +354,11 @@ export class RoomManager {
         round !== null &&
         hasUnmarkedCategoryCell(p.card, round.category);
 
+      const avgCorrectTimeSec =
+        p.correctTimedCount > 0
+          ? Number((p.correctTimeSumMs / p.correctTimedCount / 1000).toFixed(1))
+          : null;
+
       players.push({
         id: p.id,
         name: p.name,
@@ -350,20 +370,34 @@ export class RoomManager {
         completedLinesCount: progress.completedLinesCount,
         winningLine: p.winningLine,
         winningLines: p.winningLines,
+        oneAwayCategory: getOneAwayCategory(p.card, room.settings.winMode),
         hasAnsweredCurrentRound: Boolean(ans),
         canMarkThisRound: canMark,
         hasMarkedThisRound: hasMarked,
         correctCount: p.correctCount,
+        totalAnsweredCount: p.totalAnsweredCount,
+        avgCorrectTimeSec,
         currentStreak: p.currentStreak,
         bestStreak: p.bestStreak,
       });
     }
 
-    // Sort: Host first, then by bestLineCount desc, then markedCount desc
+    // Fair ranking: winners first, then completed lines, best line, marked cells,
+    // correct answers, and fastest average time (never pinning the host to #1!)
     players.sort((a, b) => {
-      if (a.isHost !== b.isHost) return a.isHost ? -1 : 1;
+      const aWon = room.winnerIds.includes(a.id) ? 1 : 0;
+      const bWon = room.winnerIds.includes(b.id) ? 1 : 0;
+      if (aWon !== bWon) return bWon - aWon;
+      if (b.completedLinesCount !== a.completedLinesCount) {
+        return b.completedLinesCount - a.completedLinesCount;
+      }
       if (b.bestLineCount !== a.bestLineCount) return b.bestLineCount - a.bestLineCount;
-      return b.markedCount - a.markedCount;
+      if (b.markedCount !== a.markedCount) return b.markedCount - a.markedCount;
+      if (b.correctCount !== a.correctCount) return b.correctCount - a.correctCount;
+      const aTime = a.avgCorrectTimeSec ?? Number.POSITIVE_INFINITY;
+      const bTime = b.avgCorrectTimeSec ?? Number.POSITIVE_INFINITY;
+      if (aTime !== bTime) return aTime - bTime;
+      return a.name.localeCompare(b.name);
     });
 
     let currentRound: RoundPublicState | null = null;
@@ -393,11 +427,13 @@ export class RoomManager {
       currentRound = {
         roundNumber: round.roundNumber,
         category: round.category,
+        forcedByHost: round.forcedByHost,
         spinStartedAt: round.spinStartedAt,
         spinEndsAt: round.spinEndsAt,
         playStartedAt: round.playStartedAt,
         playEndsAt: round.playEndsAt,
         markEndsAt: round.markEndsAt,
+        autoNextEndsAt: round.autoNextEndsAt,
         audioUrl: room.phase === 'playing' || isRevealed ? audioUrl : null,
         audioReady: round.audioReady,
         answeredCount: round.answers.size,
@@ -439,6 +475,8 @@ export class RoomManager {
       settings: room.settings,
       players,
       currentRound,
+      roundHistory: room.roundHistory,
+      forcedNextCategory: room.forcedNextCategory,
       winnerIds: room.winnerIds,
       awards: room.awards,
       serverTime: Date.now(),
@@ -527,6 +565,8 @@ export class RoomManager {
       deck: shuffle(getPlayableSongs(settings.packs, settings.eraFilter)),
       recentCategories: [],
       currentRound: null,
+      roundHistory: [],
+      forcedNextCategory: null,
       winnerIds: [],
       awards: [],
       chatMessages: [],
@@ -537,6 +577,7 @@ export class RoomManager {
       spinTimer: null,
       playTimer: null,
       markTimer: null,
+      autoNextTimer: null,
       hostDisconnectTimer: null,
     };
 
@@ -796,7 +837,296 @@ export class RoomManager {
         room.settings.chatEnabled ? 'chat_enabled' : 'chat_disabled'
       );
     }
+    if (partial.autoNextRound !== undefined) {
+      if (room.settings.autoNextRound) {
+        this.maybeScheduleAutoNext(room);
+      } else {
+        this.cancelAutoNext(room);
+      }
+      this.broadcastRoom(room);
+    }
     return { ok: true, state: this.getRoomState(room) };
+  }
+
+  public forceNextCategory(
+    socketId: string,
+    categoryId: CategoryId | null
+  ): RoomActionResult {
+    const ref = this.socketIndex.get(socketId);
+    if (!ref) return { ok: false, error: 'No estás en ninguna sala.' };
+
+    const room = this.rooms.get(ref.roomCode);
+    if (!room) return { ok: false, error: 'Sala no encontrada.' };
+
+    const player = room.players.get(ref.playerId);
+    if (!player?.isHost) {
+      return { ok: false, error: 'Solo el anfitrión puede fijar la categoría.' };
+    }
+
+    if (categoryId === null) {
+      room.forcedNextCategory = null;
+      this.broadcastRoom(room);
+      return { ok: true };
+    }
+
+    const activeCats = this.getActiveCategories(room);
+    if (!activeCats.includes(categoryId)) {
+      return { ok: false, error: 'Esa categoría no está activa en esta partida.' };
+    }
+
+    room.forcedNextCategory = categoryId;
+    this.broadcastRoom(room);
+    return { ok: true };
+  }
+
+  private getPendingMarkers(room: InternalRoom): InternalPlayer[] {
+    const round = room.currentRound;
+    if (!round || room.phase !== 'reveal') return [];
+    if (!round.markEndsAt || Date.now() >= round.markEndsAt) return [];
+    return Array.from(room.players.values()).filter((p) => {
+      if (!p.connected) return false;
+      const ans = round.answers.get(p.id);
+      return (
+        Boolean(ans?.isCorrect) &&
+        !round.markedPlayers.has(p.id) &&
+        hasUnmarkedCategoryCell(p.card, round.category)
+      );
+    });
+  }
+
+  private cancelAutoNext(room: InternalRoom): void {
+    if (room.autoNextTimer) {
+      clearTimeout(room.autoNextTimer);
+      room.autoNextTimer = null;
+    }
+    if (room.currentRound) {
+      room.currentRound.autoNextEndsAt = null;
+    }
+  }
+
+  private maybeScheduleAutoNext(room: InternalRoom): void {
+    this.cancelAutoNext(room);
+    if (!room.settings.autoNextRound || room.phase !== 'reveal' || !room.currentRound) {
+      return;
+    }
+    if (this.getPendingMarkers(room).length > 0) return;
+
+    const round = room.currentRound;
+    round.autoNextEndsAt = Date.now() + AUTO_NEXT_DELAY_MS;
+    room.autoNextTimer = setTimeout(() => {
+      room.autoNextTimer = null;
+      if (
+        room.phase === 'reveal' &&
+        room.currentRound === round &&
+        room.settings.autoNextRound &&
+        this.getPendingMarkers(room).length === 0
+      ) {
+        round.autoNextEndsAt = null;
+        void this.launchRound(room);
+      }
+    }, AUTO_NEXT_DELAY_MS);
+  }
+
+  private emitBotComment(room: InternalRoom, text: string): void {
+    const msg: ChatMessage = {
+      id: crypto.randomUUID(),
+      playerId: 'bot',
+      playerName: '🤖 DJ Bot',
+      text,
+      createdAt: Date.now(),
+      isBot: true,
+    };
+    room.chatMessages.push(msg);
+    if (room.chatMessages.length > MAX_CHAT_HISTORY) {
+      room.chatMessages = room.chatMessages.slice(-MAX_CHAT_HISTORY);
+    }
+    this.io.to(room.code).emit('chat:message', msg);
+    if (!room.settings.chatEnabled) {
+      this.emitRoomNotice(room, `🤖 ${text}`);
+    }
+  }
+
+  private emitRoundBotCommentary(room: InternalRoom, round: InternalRound): void {
+    const players = Array.from(room.players.values()).filter((p) => p.connected);
+    if (players.length === 0) return;
+
+    const answered = players
+      .map((p) => ({ p, ans: round.answers.get(p.id) }))
+      .filter((x): x is { p: InternalPlayer; ans: InternalAnswer } => Boolean(x.ans));
+    const correct = answered.filter((x) => x.ans.isCorrect);
+    const wrong = answered.filter((x) => !x.ans.isCorrect);
+    const noAnswer = players.filter((p) => !round.answers.has(p.id));
+
+    const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+
+    if (correct.length === 0) {
+      this.emitBotComment(
+        room,
+        pick([
+          'Cero aciertos… ¿seguro que no tenéis el sonido muteado? 🙃',
+          'Silencio incómodo en la sala. Ni una sola buena. 👏',
+          'Madre mía qué nivelazo, no la ha pillado ni el tato. 💀',
+        ])
+      );
+      return;
+    }
+
+    if (correct.length === players.length && players.length >= 2) {
+      this.emitBotComment(
+        room,
+        pick([
+          '¡Pleno! A ver si os subo la dificultad porque esto está demasiado fácil. 😎',
+          'Todo el mundo acierta… qué bonito, qué tierno, casi me emociono. 🙄',
+        ])
+      );
+      return;
+    }
+
+    const candidates: string[] = [];
+    if (round.playStartedAt && correct.length >= 1) {
+      const sortedFast = [...correct].sort((a, b) => a.ans.submittedAt - b.ans.submittedAt);
+      const fastest = sortedFast[0];
+      const fastSec = ((fastest.ans.submittedAt - round.playStartedAt) / 1000).toFixed(1).replace('.', ',');
+      candidates.push(
+        `⚡ ${fastest.p.name} ha volado (${fastSec}s). ¿O estaba mirando la pantalla desde ayer?`,
+        `🏆 Punto exprés para ${fastest.p.name} en ${fastSec}s. Los demás aún procesando la primera nota.`
+      );
+    }
+
+    if (round.playStartedAt && answered.length >= 2) {
+      const sortedSlow = [...answered].sort((a, b) => b.ans.submittedAt - a.ans.submittedAt);
+      const slowest = sortedSlow[0];
+      const slowSec = ((slowest.ans.submittedAt - round.playStartedAt) / 1000).toFixed(1).replace('.', ',');
+      candidates.push(
+        `🐢 ${slowest.p.name} se ha tomado ${slowSec}s de reflexión profunda… ¡ni para una tesis!`,
+        `⏳ Menos mal que había tiempo, ¿eh ${slowest.p.name}? (${slowSec}s para responder).`
+      );
+    }
+
+    if (noAnswer.length > 0) {
+      const sleepy = pick(noAnswer).name;
+      candidates.push(
+        `💤 ¿Hola? ¿${sleepy}? Se ha acabado el tiempo y seguimos esperando señales de vida.`,
+        `🍿 ${sleepy} ha decidido jugar en modo espectador esta ronda.`
+      );
+    }
+
+    if (wrong.length > 0) {
+      const missed = pick(wrong).p.name;
+      candidates.push(
+        `😬 Buena imaginación, ${missed}, pero eso no era ni parecido.`,
+        `🎤 ${missed} ha intentado inventarse la respuesta con mucha fe. Se aprecia el intento.`
+      );
+    }
+
+    if (candidates.length > 0) {
+      this.emitBotComment(room, pick(candidates));
+    }
+  }
+
+  private emitEndGameBotCommentary(room: InternalRoom): void {
+    const players = Array.from(room.players.values());
+    if (players.length === 0) return;
+
+    const winners = players.filter((p) => room.winnerIds.includes(p.id));
+    const winnerNames = winners.map((w) => w.name).join(' y ');
+    if (winnerNames) {
+      this.emitBotComment(
+        room,
+        `🎉 ¡Felicidades a ${winnerNames}! Aplauso lento… ya podéis presumir toda la semana.`
+      );
+    }
+
+    const withStats = players.filter((p) => p.totalAnsweredCount >= 2);
+    if (withStats.length >= 2) {
+      const worstAcc = [...withStats].sort(
+        (a, b) =>
+          a.correctCount / a.totalAnsweredCount -
+          b.correctCount / b.totalAnsweredCount
+      )[0];
+      const worstPct = Math.round(
+        (worstAcc.correctCount / worstAcc.totalAnsweredCount) * 100
+      );
+      if (!room.winnerIds.includes(worstAcc.id) && worstPct < 70) {
+        this.emitBotComment(
+          room,
+          `📉 Mención especial a ${worstAcc.name} con un glorioso ${worstPct}% de aciertos. Gracias por venir a participar. 🫶`
+        );
+      }
+
+      const slowest = players
+        .filter((p) => p.correctTimedCount >= 1)
+        .map((p) => ({ p, avg: p.correctTimeSumMs / p.correctTimedCount }))
+        .sort((a, b) => b.avg - a.avg)[0];
+      if (slowest && !room.winnerIds.includes(slowest.p.id)) {
+        const s = (slowest.avg / 1000).toFixed(1).replace('.', ',');
+        this.emitBotComment(
+          room,
+          `🐌 El premio a los reflejos de perezoso es para ${slowest.p.name} (${s}s de media).`
+        );
+      }
+    }
+  }
+
+  private buildRevealedSongSnapshot(round: InternalRound) {
+    const audioUrl = round.audioReady ? `/api/audio/${round.song.id}` : null;
+    const specialMeta = SPECIAL_SONG_META[round.song.id]
+      ? getSpecialMeta(round.song)
+      : null;
+    return {
+      id: round.song.id,
+      title: round.song.title,
+      artist: round.song.artist,
+      year: round.song.year,
+      decade: Math.floor(round.song.year / 10) * 10,
+      artworkUrl: round.artworkUrl,
+      audioUrl,
+      ...(specialMeta
+        ? {
+            workTitle: specialMeta.workTitle,
+            leadStar: specialMeta.leadStar,
+            mediaFormat: specialMeta.mediaFormat,
+            country: specialMeta.country,
+            gameOrigin: specialMeta.gameOrigin,
+            eurovisionCountry: specialMeta.eurovisionCountry,
+            eurovisionWinner: specialMeta.eurovisionWinner,
+            classicalCentury: specialMeta.classicalCentury,
+            composerCountry: specialMeta.composerCountry,
+            tvKind: specialMeta.tvKind,
+            christmasKind: specialMeta.christmasKind,
+            christmasLang: specialMeta.christmasLang,
+          }
+        : {}),
+    };
+  }
+
+  private recordRoundHistory(room: InternalRoom, round: InternalRound): void {
+    const answers: RevealedAnswer[] = Array.from(room.players.values()).map((p) => {
+      const ans = round.answers.get(p.id);
+      return {
+        playerId: p.id,
+        playerName: p.name,
+        rawAnswer: ans?.rawAnswer ?? '',
+        autoCorrect: ans?.autoCorrect ?? false,
+        isCorrect: ans?.isCorrect ?? false,
+        gmOverridden: ans?.gmOverridden ?? false,
+      };
+    });
+    const entry: RoundHistoryEntry = {
+      roundNumber: round.roundNumber,
+      category: round.category,
+      forcedByHost: round.forcedByHost,
+      song: this.buildRevealedSongSnapshot(round),
+      answers,
+    };
+    const existingIdx = room.roundHistory.findIndex(
+      (h) => h.roundNumber === round.roundNumber
+    );
+    if (existingIdx >= 0) {
+      room.roundHistory[existingIdx] = entry;
+    } else {
+      room.roundHistory.push(entry);
+    }
   }
 
   public async startGameOrNextRound(socketId: string): Promise<RoomActionResult> {
@@ -819,12 +1149,31 @@ export class RoomManager {
       return { ok: false, error: 'La partida ya terminó. Crea una nueva partida.' };
     }
 
+    if (room.phase === 'reveal') {
+      const pending = this.getPendingMarkers(room);
+      if (pending.length > 0) {
+        const names = pending.map((p) => p.name).join(', ');
+        return {
+          ok: false,
+          error: `Espera a que marquen su casilla: ${names}`,
+        };
+      }
+    }
+
     await this.launchRound(room);
     return { ok: true, state: this.getRoomState(room) };
   }
 
-  private pickNextCategory(room: InternalRoom): CategoryId {
+  private pickNextCategory(room: InternalRoom): { category: CategoryId; forcedByHost: boolean } {
     const categories = this.getActiveCategories(room);
+    if (room.forcedNextCategory && categories.includes(room.forcedNextCategory)) {
+      const forced = room.forcedNextCategory;
+      room.forcedNextCategory = null;
+      room.recentCategories.push(forced);
+      return { category: forced, forcedByHost: true };
+    }
+    room.forcedNextCategory = null;
+
     const lastTwo = room.recentCategories.slice(-2);
     // Avoid picking the same category 3 times in a row, and slightly reduce immediate repeats
     let pool = categories;
@@ -835,7 +1184,7 @@ export class RoomManager {
     }
     const chosen = pool[Math.floor(Math.random() * pool.length)];
     room.recentCategories.push(chosen);
-    return chosen;
+    return { category: chosen, forcedByHost: false };
   }
 
   private drawNextSong(room: InternalRoom): SongEntry {
@@ -851,7 +1200,7 @@ export class RoomManager {
     this.clearTimers(room);
 
     const nextRoundNumber = (room.currentRound?.roundNumber ?? 0) + 1;
-    const category = this.pickNextCategory(room);
+    const { category, forcedByHost } = this.pickNextCategory(room);
 
     // Draw a song and start spinning immediately so UI feels snappy
     let song = this.drawNextSong(room);
@@ -860,6 +1209,7 @@ export class RoomManager {
     const round: InternalRound = {
       roundNumber: nextRoundNumber,
       category,
+      forcedByHost,
       song,
       artworkUrl: null,
       audioReady: false,
@@ -868,6 +1218,7 @@ export class RoomManager {
       playStartedAt: null,
       playEndsAt: null,
       markEndsAt: null,
+      autoNextEndsAt: null,
       answers: new Map(),
       markedPlayers: new Set(),
     };
@@ -1003,10 +1354,12 @@ export class RoomManager {
     }
 
     round.markEndsAt = Date.now() + MARK_DURATION_MS;
+    this.cancelAutoNext(room);
     room.markTimer = setTimeout(() => {
       if (room.phase === 'reveal' && room.currentRound === round) {
         round.markEndsAt = null;
         room.markTimer = null;
+        this.maybeScheduleAutoNext(room);
         this.broadcastRoom(room);
       }
     }, MARK_DURATION_MS);
@@ -1039,7 +1392,10 @@ export class RoomManager {
     }
 
     room.phase = 'reveal';
+    this.recordRoundHistory(room, round);
     this.startMarkWindow(room);
+    this.maybeScheduleAutoNext(room);
+    this.emitRoundBotCommentary(room, round);
     this.broadcastRoom(room);
   }
 
@@ -1144,11 +1500,14 @@ export class RoomManager {
       );
     }
 
-    // Re-open or refresh the 10s marking timer if GM just approved an answer
+    // Re-open or refresh the 20s marking timer if GM just approved an answer
     if (ans.isCorrect) {
       this.startMarkWindow(room);
+    } else {
+      this.maybeScheduleAutoNext(room);
     }
 
+    this.recordRoundHistory(room, round);
     this.broadcastRoom(room);
     return { ok: true };
   }
@@ -1166,10 +1525,6 @@ export class RoomManager {
     const player = room.players.get(ref.playerId);
     if (!player) return { ok: false, error: 'Jugador no encontrado.' };
 
-    if (!room.settings.chatEnabled) {
-      return { ok: false, error: 'El chat está desactivado en esta sala.' };
-    }
-
     const ans = round.answers.get(player.id);
     if (!ans?.isCorrect) {
       return { ok: false, error: 'Solo puedes tachar si acertaste esta ronda.' };
@@ -1180,7 +1535,7 @@ export class RoomManager {
     }
 
     if (!round.markEndsAt || Date.now() > round.markEndsAt) {
-      return { ok: false, error: 'Se acabó el tiempo de 10 segundos para marcar.' };
+      return { ok: false, error: 'Se acabó el tiempo de 20 segundos para marcar.' };
     }
 
     if (row < 0 || row > 4 || col < 0 || col > 4) {
@@ -1209,6 +1564,7 @@ export class RoomManager {
       room.awards = this.computeEndGameAwards(room);
       room.phase = 'finished';
       this.clearTimers(room);
+      this.emitEndGameBotCommentary(room);
     } else {
       // Alert the whole room when someone is 1 cell away from BINGO!
       if (
@@ -1224,21 +1580,15 @@ export class RoomManager {
         );
       }
 
-      // If everyone eligible has now marked, end the 10s timer early!
-      const stillPending = Array.from(room.players.values()).some((p) => {
-        const a = round.answers.get(p.id);
-        return (
-          Boolean(a?.isCorrect) &&
-          !round.markedPlayers.has(p.id) &&
-          hasUnmarkedCategoryCell(p.card, round.category)
-        );
-      });
-      if (!stillPending) {
+      // If everyone eligible has now marked, end the 20s timer early & trigger auto-next!
+      const stillPending = this.getPendingMarkers(room);
+      if (stillPending.length === 0) {
         if (room.markTimer) {
           clearTimeout(room.markTimer);
           room.markTimer = null;
         }
         round.markEndsAt = null;
+        this.maybeScheduleAutoNext(room);
       }
     }
 
@@ -1261,6 +1611,8 @@ export class RoomManager {
     this.clearTimers(room);
     room.phase = 'lobby';
     room.currentRound = null;
+    room.roundHistory = [];
+    room.forcedNextCategory = null;
     room.winnerIds = [];
     room.awards = [];
     room.recentCategories = [];

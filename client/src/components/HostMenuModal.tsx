@@ -2,16 +2,21 @@ import React, { useState } from 'react';
 import {
   Ban,
   Crown,
+  Dices,
+  FastForward,
   MessageCircle,
   MessageCircleOff,
   Users,
   Volume2,
   X,
 } from 'lucide-react';
-import type {
-  AudioMode,
-  PlayerPublic,
-  RoomSettings,
+import {
+  CATEGORIES,
+  getCategoriesForRoom,
+  type AudioMode,
+  type CategoryId,
+  type PlayerPublic,
+  type RoomSettings,
 } from '@bingo-musical/shared';
 import { useI18n } from '../lib/i18n';
 
@@ -20,7 +25,9 @@ interface HostMenuModalProps {
   settings: RoomSettings;
   players: PlayerPublic[];
   myPlayerId: string;
+  forcedNextCategory?: CategoryId | null;
   onUpdateSettings: (partial: Partial<RoomSettings>) => void;
+  onForceNextCategory?: (categoryId: CategoryId | null) => void;
   onTransferHost: (playerId: string) => void;
   onKickPlayer: (playerId: string) => void;
   onClose: () => void;
@@ -31,7 +38,9 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
   settings,
   players,
   myPlayerId,
+  forcedNextCategory = null,
   onUpdateSettings,
+  onForceNextCategory,
   onTransferHost,
   onKickPlayer,
   onClose,
@@ -42,6 +51,10 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
   if (!open) return null;
 
   const otherPlayers = players.filter((p) => p.id !== myPlayerId);
+  const activeCategories = getCategoriesForRoom(
+    settings.difficulty,
+    settings.packs
+  );
 
   const handleClose = () => {
     setConfirmKickId(null);
@@ -145,6 +158,84 @@ export const HostMenuModal: React.FC<HostMenuModalProps> = ({
             {settings.chatEnabled ? t.disable : t.enable}
           </button>
         </div>
+
+        {/* Auto-advance mode (3s after everyone marks) */}
+        <div className="flex items-center justify-between rounded-2xl bg-white/[0.04] px-3.5 py-3 ring-1 ring-white/[0.06]">
+          <div className="flex items-center gap-2.5">
+            <FastForward
+              className={`h-4 w-4 ${
+                settings.autoNextRound ? 'text-emerald-300' : 'text-white/40'
+              }`}
+            />
+            <div>
+              <div className="text-xs font-bold text-white">{t.autoNextTitle}</div>
+              <div className="text-[11px] text-white/45">{t.autoNextDesc}</div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              onUpdateSettings({ autoNextRound: !settings.autoNextRound })
+            }
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+              settings.autoNextRound
+                ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
+                : 'bg-white/10 text-white/75'
+            }`}
+          >
+            {settings.autoNextRound ? t.disable : t.enable}
+          </button>
+        </div>
+
+        {/* Force next roulette category (clearly revealed to everyone!) */}
+        {onForceNextCategory && (
+          <div>
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-white/60">
+              <Dices className="h-3.5 w-3.5 text-amber-300" />
+              <span>{t.forceNextTitle}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => onForceNextCategory(null)}
+                className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition ${
+                  forcedNextCategory === null
+                    ? 'bg-white text-slate-950'
+                    : 'bg-white/[0.06] text-white/60 hover:text-white'
+                }`}
+              >
+                🎲 {t.forceRandom}
+              </button>
+              {activeCategories.map((catId) => {
+                const cat = CATEGORIES[catId];
+                const selected = forcedNextCategory === catId;
+                return (
+                  <button
+                    key={catId}
+                    type="button"
+                    onClick={() =>
+                      onForceNextCategory(selected ? null : catId)
+                    }
+                    className={`rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                      selected
+                        ? 'on-color text-white ring-2 ring-white'
+                        : 'bg-white/[0.05] text-white/75 hover:bg-white/10'
+                    }`}
+                    style={
+                      selected
+                        ? { backgroundColor: cat.colorHex }
+                        : { border: `1px solid ${cat.colorHex}55` }
+                    }
+                  >
+                    {t.categories[catId].label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[10px] text-white/40">{t.forceNextHint}</p>
+          </div>
+        )}
 
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-white/60">

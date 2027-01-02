@@ -13,6 +13,7 @@ interface CategoryRouletteProps {
   categories?: CategoryId[];
   targetCategory: CategoryId;
   roundNumber: number;
+  forcedByHost?: boolean;
 }
 
 const SPIN_VISUAL_MS = 4800;
@@ -22,6 +23,7 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
   categories: customCategories,
   targetCategory,
   roundNumber,
+  forcedByHost = false,
 }) => {
   const { t } = useI18n();
   const { theme } = useTheme();
@@ -193,6 +195,11 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
         <p className="mt-5 text-sm font-medium text-white/50">
           {t.spinningWheel}
         </p>
+        {forcedByHost && (
+          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-bold text-amber-300 ring-1 ring-amber-400/40">
+            <span>👑 {t.manualPickBadge}</span>
+          </div>
+        )}
       </div>
 
       {/* Big Clear Category Spotlight for ~3 seconds after landing */}
@@ -205,6 +212,11 @@ export const CategoryRoulette: React.FC<CategoryRouletteProps> = ({
               boxShadow: `0 20px 60px ${meta.glowColor}`,
             }}
           >
+            {forcedByHost && (
+              <div className="mb-2 inline-flex items-center gap-1 rounded-full bg-black/30 px-3 py-1 text-[11px] font-bold text-amber-200 ring-1 ring-white/25">
+                <span>👑 {t.manualPickBadge}</span>
+              </div>
+            )}
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-white/80">
               {t.roundCategory}
             </div>

@@ -8,6 +8,7 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import {
   MUSIC_PACKS,
+  type CategoryId,
   type CreateRoomPayload,
   type JoinRoomPayload,
   type RoomActionResult,
@@ -511,6 +512,20 @@ io.on('connection', (socket) => {
     'room:react',
     (payload: { emoji?: unknown }, cb?: (res: RoomActionResult) => void) => {
       const result = roomManager.sendReaction(socket.id, payload?.emoji);
+      cb?.(result);
+    }
+  );
+
+  socket.on(
+    'room:forceNextCategory',
+    (
+      payload: { categoryId?: CategoryId | null },
+      cb?: (res: RoomActionResult) => void
+    ) => {
+      const result = roomManager.forceNextCategory(
+        socket.id,
+        payload?.categoryId ?? null
+      );
       cb?.(result);
     }
   );

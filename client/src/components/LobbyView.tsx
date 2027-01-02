@@ -23,6 +23,7 @@ import {
   isSpecialPack,
   MUSIC_PACKS,
   type AudioMode,
+  type CategoryId,
   type DifficultyMode,
   type EraFilter,
   type PackId,
@@ -55,6 +56,7 @@ interface LobbyViewProps {
   onSendChat: (text: string) => void;
   onChatTyping: (isTyping: boolean) => void;
   onSendReaction: (emoji: ReactionEmoji) => void;
+  onForceNextCategory: (categoryId: CategoryId | null) => void;
   onTransferHost: (targetPlayerId: string) => void;
   onKickPlayer: (targetPlayerId: string) => void;
   onLeave: () => void;
@@ -73,6 +75,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   onSendChat,
   onChatTyping,
   onSendReaction,
+  onForceNextCategory,
   onTransferHost,
   onKickPlayer,
   onLeave,
@@ -672,6 +675,38 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     </div>
                   </div>
                 )}
+
+                {/* 6. Modo automático */}
+                <div>
+                  <div className="mb-1.5 text-[11px] font-medium text-white/50">
+                    {t.autoNextTitle}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { val: false, label: t.manualMode },
+                      { val: true, label: t.autoNextShort },
+                    ].map((opt) => {
+                      const active = room.settings.autoNextRound === opt.val;
+                      return (
+                        <button
+                          key={String(opt.val)}
+                          type="button"
+                          disabled={!me.isHost}
+                          onClick={() =>
+                            onUpdateSettings({ autoNextRound: opt.val })
+                          }
+                          className={`rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                            active
+                              ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/40'
+                              : 'bg-white/[0.04] text-white/55'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -753,7 +788,9 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
         settings={room.settings}
         players={room.players}
         myPlayerId={me.id}
+        forcedNextCategory={room.forcedNextCategory ?? null}
         onUpdateSettings={onUpdateSettings}
+        onForceNextCategory={onForceNextCategory}
         onTransferHost={onTransferHost}
         onKickPlayer={onKickPlayer}
         onClose={() => setShowHostMenu(false)}

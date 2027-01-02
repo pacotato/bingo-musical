@@ -12,23 +12,35 @@ import { evaluateAnswer } from './matcher.js';
 import { isChatSpoiler, sanitizeChatText } from '../game/RoomManager.js';
 import type { SongEntry } from '../data/songs.js';
 
-test('generateBalancedBingoCard produces a valid 5x5 Latin square', () => {
+test('generateBalancedBingoCard drops exact_year from 2 rows/cols and stays fair', () => {
   const cats = MODE_CATEGORIES.expert;
   for (let trial = 0; trial < 20; trial++) {
     const card = generateBalancedBingoCard(cats);
     assert.equal(card.cells.length, 5);
-
-    // Every row has all 5 categories once
+    let exactCount = 0;
+    let rowsWithoutExact = 0;
+    let colsWithoutExact = 0;
     for (let r = 0; r < 5; r++) {
-      const rowSet = new Set(card.cells[r].map((c) => c.category));
-      assert.equal(rowSet.size, 5, `Row ${r} must have 5 distinct categories`);
+      const rowCats = card.cells[r].map((c) => c.category);
+      const count = rowCats.filter((c) => c === 'exact_year').length;
+      exactCount += count;
+      if (count === 0) rowsWithoutExact++;
+      else assert.equal(new Set(rowCats).size, 5);
     }
-
-    // Every column has all 5 categories once
     for (let c = 0; c < 5; c++) {
-      const colSet = new Set(card.cells.map((row) => row[c].category));
-      assert.equal(colSet.size, 5, `Col ${c} must have 5 distinct categories`);
+      const colCats = card.cells.map((row) => row[c].category);
+      if (colCats.filter((cat) => cat === 'exact_year').length === 0) colsWithoutExact++;
     }
+    assert.equal(exactCount, 3);
+    assert.equal(rowsWithoutExact, 2);
+    assert.equal(colsWithoutExact, 2);
+  }
+
+  // Easy mode (without exact_year) remains a pure 5x5 Latin square
+  const easyCats = MODE_CATEGORIES.easy;
+  const easyCard = generateBalancedBingoCard(easyCats);
+  for (let r = 0; r < 5; r++) {
+    assert.equal(new Set(easyCard.cells[r].map((c) => c.category)).size, 5);
   }
 });
 
@@ -165,6 +177,20 @@ test('evaluateAnswer handles Spanish phonetic spellings and rejects wrong answer
   };
   assert.equal(evaluateAnswer('artist', 'Ed Shiran', sheeran), true);
   assert.equal(evaluateAnswer('artist', 'Coldplay', sheeran), false);
+
+  // Strict matcher must reject changed/dropped words even if partially similar
+  const hotel: SongEntry = {
+    id: 'test-strict',
+    title: 'Sweet Child o Mine',
+    artist: 'Guns N Roses',
+    year: 1987,
+    packs: ['rock'],
+    searchQuery: 'Guns N Roses Sweet Child o Mine',
+  };
+  assert.equal(evaluateAnswer('title', 'Sweet Child', hotel), false);
+  assert.equal(evaluateAnswer('title', 'Sweet Boy o Mine', hotel), false);
+  assert.equal(evaluateAnswer('artist', 'Guns Roses', hotel), true);
+  assert.equal(evaluateAnswer('artist', 'Guns N Flowers', hotel), false);
 });
 
 test('sanitizeChatText strips control/bidi chars, collapses whitespace, and caps length', () => {

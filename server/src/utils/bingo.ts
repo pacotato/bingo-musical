@@ -16,9 +16,12 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 /**
- * Generates a mathematically fair 5x5 Bingo card using a randomized Latin Square.
- * Every row and every column contains each of the 5 categories exactly once,
- * guaranteeing identical odds for every player and every possible horizontal/vertical line.
+ * Generates a fair, randomized 5x5 Bingo card.
+ * Starts from a randomized Latin Square (every row/col has all 5 categories once),
+ * and when 'exact_year' is present, replaces 2 randomly selected 'exact_year' cells
+ * with distinct easier categories from the set. That way every player gets the exact
+ * same odds (3 exact_year cells) while 2 rows and 2 columns contain NO exact_year
+ * and have a duplicated category instead.
  */
 export function generateBalancedBingoCard(categories: CategoryId[]): BingoCard {
   if (categories.length !== 5) {
@@ -48,6 +51,22 @@ export function generateBalancedBingoCard(categories: CategoryId[]): BingoCard {
       });
     }
     cells.push(rowCells);
+  }
+
+  if (categories.includes('exact_year')) {
+    const exactCells: BingoCell[] = [];
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        if (cells[r][c].category === 'exact_year') {
+          exactCells.push(cells[r][c]);
+        }
+      }
+    }
+    const others = shuffle(categories.filter((cat) => cat !== 'exact_year'));
+    const toReplace = shuffle(exactCells).slice(0, 2);
+    toReplace.forEach((cell, idx) => {
+      cell.category = others[idx % others.length];
+    });
   }
 
   return { cells };
@@ -162,6 +181,35 @@ export function getCardProgress(card: BingoCard): {
   }
 
   return { markedCount, bestLineCount, completedLinesCount };
+}
+
+export function getOneAwayCategory(
+  card: BingoCard,
+  winMode: WinMode
+): CategoryId | null {
+  if (!isOneAwayFromBingo(card, winMode)) return null;
+
+  if (winMode === 'full_card') {
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        if (!card.cells[r][c].marked) return card.cells[r][c].category;
+      }
+    }
+    return null;
+  }
+
+  for (let r = 0; r < 5; r++) {
+    const unmarked = card.cells[r].filter((cell) => !cell.marked);
+    if (unmarked.length === 1) return unmarked[0].category;
+  }
+  for (let c = 0; c < 5; c++) {
+    const unmarked: BingoCell[] = [];
+    for (let r = 0; r < 5; r++) {
+      if (!card.cells[r][c].marked) unmarked.push(card.cells[r][c]);
+    }
+    if (unmarked.length === 1) return unmarked[0].category;
+  }
+  return null;
 }
 
 export function hasUnmarkedCategoryCell(

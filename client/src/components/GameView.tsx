@@ -7,6 +7,7 @@ import {
   Dices,
   FastForward,
   Grid3X3,
+  History,
   LogOut,
   Music2,
   Play,
@@ -20,6 +21,7 @@ import {
 import {
   CATEGORIES,
   getCategoriesForRoom,
+  type CategoryId,
   type ChristmasKindCode,
   type ChristmasLangCode,
   type ClassicalCenturyCode,
@@ -40,6 +42,7 @@ import { DecadeWheelPicker, YearWheelPicker } from './WheelPicker';
 import { RoomChat } from './RoomChat';
 import { ReactionBar } from './ReactionBar';
 import { HostMenuModal } from './HostMenuModal';
+import { HistoryModal } from './HistoryModal';
 import { QrModal } from './QrModal';
 import { LanguagePicker } from './LanguagePicker';
 import { ThemeToggle } from './ThemeToggle';
@@ -65,6 +68,7 @@ interface GameViewProps {
   onSendChat: (text: string) => void;
   onChatTyping: (isTyping: boolean) => void;
   onSendReaction: (emoji: ReactionEmoji) => void;
+  onForceNextCategory: (categoryId: CategoryId | null) => void;
   onUpdateSettings: (partial: Partial<RoomSettings>) => void;
   onTransferHost: (targetPlayerId: string) => void;
   onKickPlayer: (targetPlayerId: string) => void;
@@ -91,6 +95,7 @@ export const GameView: React.FC<GameViewProps> = ({
   onSendChat,
   onChatTyping,
   onSendReaction,
+  onForceNextCategory,
   onUpdateSettings,
   onTransferHost,
   onKickPlayer,
@@ -114,9 +119,11 @@ export const GameView: React.FC<GameViewProps> = ({
     room.settings.roundDurationSec
   );
   const [markRemainingSec, setMarkRemainingSec] = useState<number>(0);
+  const [autoNextRemainingSec, setAutoNextRemainingSec] = useState<number>(0);
   const [showCardDuringPlay, setShowCardDuringPlay] = useState(false);
   const [revealTab, setRevealTab] = useState<'board' | 'answers'>('board');
   const [showHostMenu, setShowHostMenu] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
@@ -212,6 +219,22 @@ export const GameView: React.FC<GameViewProps> = ({
     const id = window.setInterval(update, 200);
     return () => window.clearInterval(id);
   }, [room.phase, round?.markEndsAt, serverTimeOffsetMs]);
+
+  // Countdown tick for auto-next 3s transition
+  useEffect(() => {
+    if (room.phase !== 'reveal' || !round?.autoNextEndsAt) {
+      setAutoNextRemainingSec(0);
+      return;
+    }
+    const update = () => {
+      const nowServer = Date.now() + serverTimeOffsetMs;
+      const msLeft = Math.max(0, round.autoNextEndsAt! - nowServer);
+      setAutoNextRemainingSec(Math.ceil(msLeft / 1000));
+    };
+    update();
+    const id = window.setInterval(update, 150);
+    return () => window.clearInterval(id);
+  }, [room.phase, round?.autoNextEndsAt, serverTimeOffsetMs]);
 
   // Confetti celebration on BINGO!
   useEffect(() => {
@@ -349,7 +372,7 @@ export const GameView: React.FC<GameViewProps> = ({
   };
 
   const pendingMarkersCount = useMemo(
-    () => room.players.filter((p) => p.canMarkThisRound).length,
+    () => room.players.filter((p) => p.connected && p.canMarkThisRound).length,
     [room.players]
   );
 
@@ -367,6 +390,7 @@ export const GameView: React.FC<GameViewProps> = ({
     () =>
       [...room.players].sort(
         (a, b) =>
+          b.completedLinesCount - a.completedLinesCount ||
           b.bestLineCount - a.bestLineCount ||
           b.markedCount - a.markedCount ||
           b.correctCount - a.correctCount
@@ -578,6 +602,18 @@ export const GameView: React.FC<GameViewProps> = ({
             <ThemeToggle />
             <LanguagePicker />
 
+            {room.roundHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowHistory(true)}
+                aria-label={t.historyTitle}
+                title={t.historyTitle}
+                className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/[0.05] text-white/65 hover:text-white transition"
+              >
+                <History className="h-4 w-4" />
+              </button>
+            )}
+
             {me.isHost && (
               <button
                 type="button"
@@ -652,6 +688,7 @@ export const GameView: React.FC<GameViewProps> = ({
               categories={activeCategories}
               targetCategory={round.category}
               roundNumber={round.roundNumber}
+              forcedByHost={Boolean(round.forcedByHost)}
             />
           </div>
         )}
@@ -1357,17 +1394,24 @@ export const GameView: React.FC<GameViewProps> = ({
                   🏁 {t.raceLabel}
                 </span>
                 {racePlayers.map((p) => {
-                  const isClose = p.bestLineCount >= 4;
+                  const oneAwayHex = p.oneAwayCategory
+                    ? CATEGORIES[p.oneAwayCategory].colorHex
+                    : null;
                   return (
                     <span
                       key={p.id}
                       className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition ${
-                        isClose
-                          ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-400/45'
+                        oneAwayHex
+                          ? 'on-color text-white ring-1 ring-white/40'
                           : p.hasMarkedThisRound
                           ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/35'
                           : 'bg-white/[0.045] text-white/65'
                       }`}
+                      style={
+                        oneAwayHex
+                          ? { backgroundColor: oneAwayHex }
+                          : undefined
+                      }
                     >
                       <span className="max-w-[80px] truncate">{p.name}</span>
                       <span className="font-mono text-[10px] font-black">
@@ -1493,7 +1537,14 @@ export const GameView: React.FC<GameViewProps> = ({
                           {p?.isHost && (
                             <Crown className="h-3 w-3 text-amber-400 shrink-0" />
                           )}
-                          <span className="truncate text-sm font-semibold text-white">
+                          <span
+                            className="truncate text-sm font-semibold"
+                            style={
+                              p?.oneAwayCategory
+                                ? { color: CATEGORIES[p.oneAwayCategory].colorHex }
+                                : undefined
+                            }
+                          >
                             {ans.playerName}
                           </span>
                           {!isOnline && (
@@ -1501,9 +1552,14 @@ export const GameView: React.FC<GameViewProps> = ({
                               {t.offline}
                             </span>
                           )}
-                          {p && p.bestLineCount >= 4 && (
-                            <span className="rounded-full bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-                              4/5
+                          {p?.oneAwayCategory && (
+                            <span
+                              className="on-color rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white"
+                              style={{
+                                backgroundColor: CATEGORIES[p.oneAwayCategory].colorHex,
+                              }}
+                            >
+                              {t.categories[p.oneAwayCategory].shortLabel}
                             </span>
                           )}
                         </div>
@@ -1587,7 +1643,11 @@ export const GameView: React.FC<GameViewProps> = ({
             </section>
 
             {winners[0] && (
-              <section className="rounded-2xl bg-white/[0.035] p-3.5 ring-1 ring-white/[0.07]">
+              <section className="rounded-2xl bg-white/[0.035] p-3.5 ring-1 ring-white/[0.07] space-y-2.5">
+                <div className="flex items-center justify-center gap-1.5 text-xs font-extrabold text-amber-300">
+                  <Trophy className="h-3.5 w-3.5" />
+                  <span>{t.winnerBoardTitle(winners[0].name)}</span>
+                </div>
                 <BingoBoard
                   card={winners[0].card}
                   difficulty={room.settings.difficulty}
@@ -1595,6 +1655,17 @@ export const GameView: React.FC<GameViewProps> = ({
                   winningLines={winners[0].winningLines}
                 />
               </section>
+            )}
+
+            {room.roundHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowHistory(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white/[0.05] px-4 py-3 text-xs font-bold text-white/85 ring-1 ring-white/[0.08] hover:bg-white/10 active:scale-[0.98] transition"
+              >
+                <History className="h-4 w-4 text-cyan-400" />
+                <span>{t.viewHistoryBtn(room.roundHistory.length)}</span>
+              </button>
             )}
 
             {room.awards.length > 0 && (
@@ -1642,6 +1713,7 @@ export const GameView: React.FC<GameViewProps> = ({
                   </div>
                   <span className="text-xs text-white/50">
                     {t.tilesAndHits(p.markedCount, p.correctCount)}
+                    {p.avgCorrectTimeSec !== null ? ` · ${p.avgCorrectTimeSec}s` : ''}
                   </span>
                 </div>
               ))}
@@ -1668,14 +1740,20 @@ export const GameView: React.FC<GameViewProps> = ({
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.07] bg-[#0b0c14]/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-lg">
           <div className="mx-auto max-w-md">
             {room.phase === 'reveal' ? (
-              me.isHost ? (
+              autoNextRemainingSec > 0 ? (
+                <div className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500/20 px-5 py-3.5 text-sm font-bold text-emerald-300 ring-1 ring-emerald-400/40">
+                  <FastForward className="h-4 w-4" />
+                  <span>{t.autoNextCountdown(autoNextRemainingSec)}</span>
+                </div>
+              ) : me.isHost ? (
                 <button
                   type="button"
+                  disabled={pendingMarkersCount > 0 && markRemainingSec > 0}
                   onClick={() => {
                     audioController.unlock();
                     onNextRound();
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-pink-500 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-pink-500/25 hover:bg-pink-400 active:scale-[0.98] transition"
+                  className="on-color flex w-full items-center justify-center gap-2 rounded-2xl bg-pink-500 px-5 py-3.5 text-base font-bold text-white shadow-lg shadow-pink-500/25 hover:bg-pink-400 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed transition"
                 >
                   <Dices className="h-5 w-5" />
                   <span>
@@ -1713,10 +1791,18 @@ export const GameView: React.FC<GameViewProps> = ({
         settings={room.settings}
         players={room.players}
         myPlayerId={me.id}
+        forcedNextCategory={room.forcedNextCategory ?? null}
         onUpdateSettings={onUpdateSettings}
+        onForceNextCategory={onForceNextCategory}
         onTransferHost={onTransferHost}
         onKickPlayer={onKickPlayer}
         onClose={() => setShowHostMenu(false)}
+      />
+
+      <HistoryModal
+        open={showHistory}
+        history={room.roundHistory}
+        onClose={() => setShowHistory(false)}
       />
 
       <QrModal

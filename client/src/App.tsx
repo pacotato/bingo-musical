@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  CategoryId,
   ChatMessage,
   ChatTypingEvent,
   ReactionEmoji,
@@ -465,6 +466,9 @@ export const App: React.FC = () => {
           onSendChat={(text) => emitAction('chat:send', { text })}
           onChatTyping={handleChatTyping}
           onSendReaction={handleSendReaction}
+          onForceNextCategory={(categoryId: CategoryId | null) =>
+            emitAction('room:forceNextCategory', { categoryId })
+          }
           onTransferHost={(targetPlayerId) =>
             emitAction('room:transferHost', { targetPlayerId })
           }
@@ -497,6 +501,9 @@ export const App: React.FC = () => {
           onSendChat={(text) => emitAction('chat:send', { text })}
           onChatTyping={handleChatTyping}
           onSendReaction={handleSendReaction}
+          onForceNextCategory={(categoryId: CategoryId | null) =>
+            emitAction('room:forceNextCategory', { categoryId })
+          }
           onUpdateSettings={(partial: Partial<RoomSettings>) =>
             emitAction('room:updateSettings', partial)
           }

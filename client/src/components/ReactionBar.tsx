@@ -24,7 +24,7 @@ export const ReactionBar: React.FC<ReactionBarProps> = ({ onReact }) => {
   return (
     <div
       aria-label={t.reactTooltip}
-      className="flex items-center justify-between gap-1 rounded-2xl bg-white/[0.035] px-2 py-1.5 ring-1 ring-white/[0.07]"
+      className="grid grid-cols-5 gap-1 rounded-2xl bg-white/[0.035] p-1.5 ring-1 ring-white/[0.07]"
     >
       {REACTION_EMOJIS.map((emoji) => (
         <button
@@ -34,7 +34,7 @@ export const ReactionBar: React.FC<ReactionBarProps> = ({ onReact }) => {
           disabled={coolingDown}
           title={t.reactTooltip}
           aria-label={`${t.reactTooltip}: ${emoji}`}
-          className="flex h-9 flex-1 items-center justify-center rounded-xl text-lg leading-none transition hover:bg-white/[0.08] active:scale-125 disabled:opacity-60"
+          className="flex h-9 items-center justify-center rounded-xl text-lg leading-none transition hover:bg-white/[0.08] active:scale-125 disabled:opacity-60"
         >
           {emoji}
         </button>

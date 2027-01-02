@@ -93,13 +93,48 @@ export function levenshtein(a: string, b: string): number {
   return prev[n];
 }
 
+function isWordMatch(inputWord: string, candWord: string): boolean {
+  if (inputWord === candWord) return true;
+
+  const maxLen = Math.max(inputWord.length, candWord.length);
+  const dist = levenshtein(inputWord, candWord);
+
+  // Strict per-word typo tolerance: never lets unrelated words pass
+  if (maxLen <= 3) {
+    // Allow exact phonetic match (e.g. "ri" vs "ry") only, zero edit distance
+    return phoneticNormalize(inputWord) === phoneticNormalize(candWord);
+  }
+
+  const allowed = maxLen <= 7 ? 1 : 2;
+  if (dist <= allowed) return true;
+
+  // Strict phonetic match for Spanish/English spelling variants ("Daddi" == "Daddy", "Yanki" == "Yankee", "Riana" == "Rihanna")
+  const pIn = phoneticNormalize(inputWord);
+  const pCand = phoneticNormalize(candWord);
+  if (!pIn || !pCand) return false;
+  if (pIn === pCand) return true;
+
+  const pMax = Math.max(pIn.length, pCand.length);
+  const pMin = Math.min(pIn.length, pCand.length);
+  if (pMax >= 6 && pMin / pMax >= 0.78 && levenshtein(pIn, pCand) <= 1) {
+    return true;
+  }
+
+  return false;
+}
+
+function splitContentWords(normalized: string): string[] {
+  return normalized
+    .split(' ')
+    .filter((w) => w.length > 0 && w !== 'and' && w !== 'y' && w !== 'n');
+}
+
 function isFuzzyTextMatch(rawInput: string, candidates: string[]): boolean {
   const normInput = normalizeAnswerText(rawInput);
   if (!normInput || normInput.length < 2) return false;
 
-  const compactInput = normInput.replace(/\s+/g, '');
-  const phonInput = phoneticNormalize(rawInput);
-  const phonCompactInput = phonInput.replace(/\s+/g, '');
+  const inputWords = splitContentWords(normInput);
+  const compactInput = inputWords.join('');
 
   for (const candidate of candidates) {
     const normCand = normalizeAnswerText(candidate);
@@ -107,45 +142,29 @@ function isFuzzyTextMatch(rawInput: string, candidates: string[]): boolean {
 
     if (normInput === normCand) return true;
 
-    const compactCand = normCand.replace(/\s+/g, '');
-    if (compactInput === compactCand) return true;
+    const candWords = splitContentWords(normCand);
+    const compactCand = candWords.join('');
 
-    // Also compare stripping "and"/"y"/"n" for band names like "Guns N Roses" vs "Guns and Roses"
-    const stripAndInput = normInput.replace(/\b(and|y|n)\b/g, '').replace(/\s+/g, '');
-    const stripAndCand = normCand.replace(/\b(and|y|n)\b/g, '').replace(/\s+/g, '');
-    if (stripAndInput.length >= 3 && stripAndInput === stripAndCand) return true;
+    // Exact match ignoring spacing/connectors ("despecha", "guns n roses" vs "guns and roses")
+    if (compactInput.length >= 3 && compactInput === compactCand) return true;
 
-    // Standard Levenshtein tolerance
-    const maxLen = Math.max(normInput.length, normCand.length);
-    const dist = levenshtein(normInput, normCand);
-
-    let allowed = 0;
-    if (maxLen >= 4 && maxLen <= 6) allowed = 1;
-    else if (maxLen >= 7 && maxLen <= 10) allowed = 2;
-    else if (maxLen >= 11) allowed = Math.max(3, Math.floor(maxLen * 0.28));
-
-    if (dist <= allowed) return true;
-
-    const compactDist = levenshtein(compactInput, compactCand);
-    const compactMax = Math.max(compactInput.length, compactCand.length);
-    if (compactMax >= 4 && compactDist <= allowed) return true;
-
-    // Phonetic matching (catches "Daddi yanki" == "Daddy Yankee", "Riana" == "Rihanna", etc.)
-    const phonCand = phoneticNormalize(candidate);
-    const phonCompactCand = phonCand.replace(/\s+/g, '');
-    if (phonCompactInput.length >= 3 && phonCompactCand.length >= 3) {
-      if (phonInput === phonCand || phonCompactInput === phonCompactCand) {
+    // Require the SAME number of significant words so players can't swap/drop/change words
+    if (inputWords.length === candWords.length && inputWords.length > 0) {
+      if (inputWords.every((w, i) => isWordMatch(w, candWords[i]))) {
         return true;
       }
+    }
 
-      const phonMax = Math.max(phonCompactInput.length, phonCompactCand.length);
-      const phonMin = Math.min(phonCompactInput.length, phonCompactCand.length);
-      // Guard length ratio so very short guesses don't match long titles
-      if (phonMin / phonMax >= 0.6) {
-        const phonDist = levenshtein(phonCompactInput, phonCompactCand);
-        const phonAllowed =
-          phonMax >= 9 ? 2 : phonMax >= 5 ? 1 : 0;
-        if (phonDist <= phonAllowed) return true;
+    // Also allow pure spacing typos (e.g. joining two words) with very tight edit distance
+    const compactMax = Math.max(compactInput.length, compactCand.length);
+    if (
+      compactMax >= 5 &&
+      Math.abs(inputWords.length - candWords.length) <= 1 &&
+      Math.min(compactInput.length, compactCand.length) / compactMax >= 0.82
+    ) {
+      const compactAllowed = compactMax >= 10 ? 2 : 1;
+      if (levenshtein(compactInput, compactCand) <= compactAllowed) {
+        return true;
       }
     }
   }

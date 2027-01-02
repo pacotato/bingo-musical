@@ -706,6 +706,7 @@ export interface RoomSettings {
   packs: PackId[];
   audioMode: AudioMode;
   chatEnabled: boolean;
+  autoNextRound: boolean;
   roundDurationSec: number;
   winMode: WinMode;
   eraFilter: EraFilter;
@@ -722,10 +723,13 @@ export interface PlayerPublic {
   completedLinesCount: number;
   winningLine: WinningLine | null;
   winningLines: WinningLine[];
+  oneAwayCategory: CategoryId | null;
   hasAnsweredCurrentRound: boolean;
   canMarkThisRound: boolean;
   hasMarkedThisRound: boolean;
   correctCount: number;
+  totalAnsweredCount: number;
+  avgCorrectTimeSec: number | null;
   currentStreak: number;
   bestStreak: number;
 }
@@ -788,11 +792,13 @@ export interface RevealedSong {
 export interface RoundPublicState {
   roundNumber: number;
   category: CategoryId;
+  forcedByHost?: boolean;
   spinStartedAt: number | null;
   spinEndsAt: number | null;
   playStartedAt: number | null;
   playEndsAt: number | null;
   markEndsAt: number | null;
+  autoNextEndsAt: number | null;
   audioUrl: string | null;
   audioReady: boolean;
   answeredCount: number;
@@ -801,7 +807,15 @@ export interface RoundPublicState {
   answers: RevealedAnswer[];
 }
 
-export const REACTION_EMOJIS = ['🔥', '😂', '😱', '👏', '💃', '💀'] as const;
+export interface RoundHistoryEntry {
+  roundNumber: number;
+  category: CategoryId;
+  forcedByHost?: boolean;
+  song: RevealedSong;
+  answers: RevealedAnswer[];
+}
+
+export const REACTION_EMOJIS = ['🔥', '😂', '😱', '👏', '💃', '🖕', '💀', '🤯', '🎉', '💩'] as const;
 export type ReactionEmoji = (typeof REACTION_EMOJIS)[number];
 
 export interface RoomReactionEvent {
@@ -824,6 +838,7 @@ export interface ChatMessage {
   playerName: string;
   text: string;
   createdAt: number;
+  isBot?: boolean;
 }
 
 export interface RoomPublicState {
@@ -832,6 +847,8 @@ export interface RoomPublicState {
   settings: RoomSettings;
   players: PlayerPublic[];
   currentRound: RoundPublicState | null;
+  roundHistory: RoundHistoryEntry[];
+  forcedNextCategory?: CategoryId | null;
   winnerIds: string[];
   awards: EndGameAward[];
   /** Included on create/join/reconnect; omitted on delta room:state broadcasts to save bandwidth */
