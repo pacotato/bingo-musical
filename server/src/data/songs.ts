@@ -7,6 +7,7 @@ import { EXPANSION_200_SONGS } from './expansion200Songs.js';
 import { STANDARD_NEW_PACKS_A } from './standardNewPacksA.js';
 import { STANDARD_NEW_PACKS_B } from './standardNewPacksB.js';
 import { SPECIAL_NEW_PACKS_SONGS } from './specialNewPacksSongs.js';
+import { EXPANSION_300_SONGS } from './expansion300Songs.js';
 
 export interface SongEntry {
   id: string;
@@ -1947,6 +1948,34 @@ const TV_SPAIN_EXISTING_IDS = new Set([
   'm-mov-09', 'm-mov-10', 'm-mov-11', 'ani-15', 'ani-02', 'm-ani-01',
 ]);
 
+// Top 80 unmistakable existing global hits promoted into Hits Globales (reaching 300 exact!)
+const INTL_PROMOTE_IDS = new Set([
+  'rock-02', 'rock-03', 'rock-07', 'rock-08', 'rock-09', 'rock-11', 'rock-14', 'rock-16',
+  'rock-18', 'rock-20', 'rock-23', 'rock-24', 'rock-25', 'rock-29', 'rock-30', 'rock-32',
+  'rock-34', 'rock-35', 'rock-36', 'mov-03', 'ret-13', 'ret-14', 'ret-15', 'ret-16',
+  'ret-17', 'ret-21', 'ret-25', 'm-rck-06', 'm-rck-07', 'm-rck-08', 'm-rck-10', 'm-rck-11',
+  'm-rck-12', 'm-rck-13', 'm-rck-15', 'm-rck-18', 'm-rck-19', 'm-rck-22', 'm-rck-23',
+  'dan-01', 'dan-02', 'dan-03', 'dan-04', 'dan-05', 'dan-06', 'dan-08', 'dan-10', 'dan-11',
+  'dan-12', 'dan-14', 'dan-15', 'dan-17', 'dan-18', 'dan-23', 'dan-24', 'dan-25', 'dan-34',
+  'dan-37', 'dan-38', 'dan-39', 'dan-44', 'dan-54', 'dan-55', 'cls-01', 'cls-02', 'cls-05',
+  'cls-06', 'cls-07', 'cls-19', 'cls-20', 'cls-21', 'cls-26', 'cls-27', 'cls-29', 'cls-33',
+  'cls-34', 'cls-36', 'cls-37', 'bal-01', 'bal-03',
+]);
+
+// Top 80 unmistakable existing Spanish/Latin hits promoted into En Español (reaching 300 exact!)
+const ESP_PROMOTE_IDS = new Set([
+  'urb-01', 'urb-02', 'urb-04', 'urb-05', 'urb-06', 'urb-07', 'urb-08', 'urb-10',
+  'urb-12', 'urb-13', 'urb-14', 'urb-15', 'urb-17', 'urb-18', 'urb-19', 'urb-20',
+  'urb-22', 'urb-23', 'urb-24', 'urb-25', 'urb-26', 'urb-27', 'urb-28', 'urb-30',
+  'urb-31', 'urb-34', 'urb-35', 'urb-36', 'urb-37', 'urb-39', 'urb-40', 'urb-42',
+  'urb-43', 'urb-44', 'urb-45', 'urb-46', 'urb-47', 'urb-48', 'urb-49', 'urb-50',
+  'urb-51', 'urb-52', 'urb-53', 'urb-54', 'urb-57', 'urb-59', 'urb-60', 'urb-61',
+  'urb-62', 'urb-63', 'urb-65', 'urb-66', 'urb-68', 'urb-69', 'urb-72', 'urb-74',
+  'bal-43', 'bal-45', 'bal-46', 'bal-47', 'bal-49', 'bal-51', 'bal-52', 'bal-54',
+  'bal-56', 'bal-58', 'bal-59', 'bal-60', 'bal-61', 'bal-62', 'bal-63', 'bal-64',
+  'bal-65', 'bal-66', 'bal-67', 'bal-68', 'eur-02', 'eur-46', 'eur-49', 'eur-52',
+]);
+
 function tagExistingPacks(song: SongEntry): SongEntry {
   const packSet = new Set<PackId>(song.packs);
   const isNicheSpecial =
@@ -1963,6 +1992,8 @@ function tagExistingPacks(song: SongEntry): SongEntry {
   if (BALLADS_EXISTING_IDS.has(song.id)) packSet.add('ballads');
   if (EUROVISION_EXISTING_IDS.has(song.id)) packSet.add('eurovision');
   if (TV_SPAIN_EXISTING_IDS.has(song.id)) packSet.add('tv_spain');
+  if (INTL_PROMOTE_IDS.has(song.id)) packSet.add('international');
+  if (ESP_PROMOTE_IDS.has(song.id)) packSet.add('spanish');
 
   // Auto-populate Puro 2000s & 2010s from standard catalog tracks (2000-2019)
   if (
@@ -2020,6 +2051,7 @@ export const SONGS: SongEntry[] = [
   ...STANDARD_NEW_PACKS_A.map(tagExistingPacks),
   ...STANDARD_NEW_PACKS_B.map(tagExistingPacks),
   ...SPECIAL_NEW_PACKS_SONGS.map(tagExistingPacks),
+  ...EXPANSION_300_SONGS.map(tagExistingPacks),
 ];
 
 export const SONG_BY_ID = new Map<string, SongEntry>(
